@@ -30,12 +30,13 @@ public class ShooterLogger {
         final String state;
         final double pGain;
         final double iGain;
+        final double dGain;
         final double ffGain;
         final boolean atSpeed;
 
         public Record(double timestampSec, double targetRpm, double currentRpm,
                       double power, double voltage, String state,
-                      double pGain, double iGain, double ffGain, boolean atSpeed) {
+                      double pGain, double iGain, double dGain, double ffGain, boolean atSpeed) {
             this.timestampSec = timestampSec;
             this.targetRpm = targetRpm;
             this.currentRpm = currentRpm;
@@ -44,13 +45,14 @@ public class ShooterLogger {
             this.state = state;
             this.pGain = pGain;
             this.iGain = iGain;
+            this.dGain = dGain;
             this.ffGain = ffGain;
             this.atSpeed = atSpeed;
         }
 
         public String toCsvRow() {
-            return String.format(Locale.US, "%.3f,%.1f,%.1f,%.4f,%.2f,%s,%.6f,%.6f,%.6f,%b\n",
-                    timestampSec, targetRpm, currentRpm, power, voltage, state, pGain, iGain, ffGain, atSpeed);
+            return String.format(Locale.US, "%.3f,%.1f,%.1f,%.4f,%.2f,%s,%.6f,%.6f,%.6f,%.6f,%b\n",
+                    timestampSec, targetRpm, currentRpm, power, voltage, state, pGain, iGain, dGain, ffGain, atSpeed);
         }
     }
 
@@ -75,7 +77,7 @@ public class ShooterLogger {
             writer = new BufferedWriter(new FileWriter(logFile));
 
             // Write CSV Header
-            writer.write("timestamp_sec,target_rpm,current_rpm,motor_power,battery_voltage,state,p_gain,i_gain,ff_gain,at_speed\n");
+            writer.write("timestamp_sec,target_rpm,current_rpm,motor_power,battery_voltage,state,p_gain,i_gain,d_gain,ff_gain,at_speed\n");
             writer.flush();
         } catch (IOException e) {
             Log.e(TAG, "Failed to initialize CSV log file", e);
@@ -118,9 +120,9 @@ public class ShooterLogger {
      */
     public void log(double timestampSec, double targetRpm, double currentRpm,
                     double power, double voltage, String state,
-                    double pGain, double iGain, double ffGain, boolean atSpeed) {
+                    double pGain, double iGain, double dGain, double ffGain, boolean atSpeed) {
         if (!running) return;
-        Record record = new Record(timestampSec, targetRpm, currentRpm, power, voltage, state, pGain, iGain, ffGain, atSpeed);
+        Record record = new Record(timestampSec, targetRpm, currentRpm, power, voltage, state, pGain, iGain, dGain, ffGain, atSpeed);
         queue.offer(record); // offer() drops if queue is full rather than blocking
     }
 

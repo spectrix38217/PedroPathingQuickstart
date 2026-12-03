@@ -83,10 +83,12 @@ public class SpectrixTeleOp extends OpMode {
     private Constants.ShooterTuning.TuningParameter selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
     private double pStep = 0.00005;
     private double iStep = 0.00001;
+    private double dStep = 0.000005;
     private double ffStep = 0.00001;
 
     private boolean prevG2X = false;
     private boolean prevG2Y = false;
+    private boolean prevG2A = false;
     private boolean prevG2B = false;
     private boolean prevG2DpadUp = false;
     private boolean prevG2DpadDown = false;
@@ -146,12 +148,14 @@ public class SpectrixTeleOp extends OpMode {
         if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
             boolean g2x = gamepad2.x && !prevG2X;
             boolean g2y = gamepad2.y && !prevG2Y;
+            boolean g2a = gamepad2.a && !prevG2A;
             boolean g2b = gamepad2.b && !prevG2B;
             boolean g2Up = gamepad2.dpad_up && !prevG2DpadUp;
             boolean g2Down = gamepad2.dpad_down && !prevG2DpadDown;
 
             if (g2x) selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
             if (g2y) selectedTuningParam = Constants.ShooterTuning.TuningParameter.I;
+            if (g2a) selectedTuningParam = Constants.ShooterTuning.TuningParameter.D;
             if (g2b) selectedTuningParam = Constants.ShooterTuning.TuningParameter.FF;
 
             if (g2Up) {
@@ -161,6 +165,9 @@ public class SpectrixTeleOp extends OpMode {
                         break;
                     case I:
                         Constants.ShooterTuning.shooterI += iStep;
+                        break;
+                    case D:
+                        Constants.ShooterTuning.shooterD += dStep;
                         break;
                     case FF:
                         Constants.ShooterTuning.shooterFF += ffStep;
@@ -174,6 +181,9 @@ public class SpectrixTeleOp extends OpMode {
                     case I:
                         Constants.ShooterTuning.shooterI = Math.max(0.0, Constants.ShooterTuning.shooterI - iStep);
                         break;
+                    case D:
+                        Constants.ShooterTuning.shooterD = Math.max(0.0, Constants.ShooterTuning.shooterD - dStep);
+                        break;
                     case FF:
                         Constants.ShooterTuning.shooterFF = Math.max(0.0, Constants.ShooterTuning.shooterFF - ffStep);
                         break;
@@ -182,6 +192,7 @@ public class SpectrixTeleOp extends OpMode {
 
             prevG2X = gamepad2.x;
             prevG2Y = gamepad2.y;
+            prevG2A = gamepad2.a;
             prevG2B = gamepad2.b;
             prevG2DpadUp = gamepad2.dpad_up;
             prevG2DpadDown = gamepad2.dpad_down;
@@ -439,8 +450,8 @@ public class SpectrixTeleOp extends OpMode {
         telemetry.addData("slowLimit", String.format(Locale.US, "%.1f", slowModeMultiplier));
 
         if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
-            telemetry.addData("shooterTuning", String.format(Locale.US, "[SEL: %s] P:%.6f I:%.6f FF:%.6f | Volt:%.2fV",
-                    selectedTuningParam, Constants.ShooterTuning.shooterP, Constants.ShooterTuning.shooterI, Constants.ShooterTuning.shooterFF, currentVoltage));
+            telemetry.addData("shooterTuning", String.format(Locale.US, "[SEL: %s] P:%.6f I:%.6f D:%.6f FF:%.6f | Volt:%.2fV",
+                    selectedTuningParam, Constants.ShooterTuning.shooterP, Constants.ShooterTuning.shooterI, Constants.ShooterTuning.shooterD, Constants.ShooterTuning.shooterFF, currentVoltage));
             if (ballMechanism.getShooterLogger() != null) {
                 telemetry.addData("logFile", ballMechanism.getShooterLogger().getLogFilePath());
             }

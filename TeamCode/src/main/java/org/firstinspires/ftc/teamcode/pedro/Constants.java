@@ -181,6 +181,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_TICKS_PER_REV = 28.0; // 1:1 encoder ticks per revolution
         public static double SHOOTER_P = 0.0004;          // Proportional gain for fast, active RPM correction
         public static double SHOOTER_I = 0.00005;         // Integral gain for steady-state RPM error
+        public static double SHOOTER_D = 0.00001;         // Derivative gain for damping overshoot & recovery drops
         public static double SHOOTER_FILTER_ALPHA = 0.25;  // Low-pass filter smoothing factor (0.0 to 1.0)
         public static double SHOOTER_MAX_BOOST_POWER = 0.20; // Maximum power boost above feedforward
     }
@@ -192,10 +193,11 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         // Dynamic PID values (mutable for live tuning via Gamepad 2)
         public static double shooterP = 0.0004;
         public static double shooterI = 0.00005;
+        public static double shooterD = 0.00001;
         public static double shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM; // Feedforward constant (~0.0001818)
 
         public enum TuningParameter {
-            P, I, FF
+            P, I, D, FF
         }
     }
 

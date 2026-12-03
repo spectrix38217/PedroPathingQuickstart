@@ -50,6 +50,8 @@ public class BallMechanism {
     private double shooterPower = 0.0;
     private double integralRpmError = 0.0;
     private double lastRpmTarget = 0.0;
+    private double lastShooterRpm = 0.0;
+    private final ElapsedTime pidTimer = new ElapsedTime();
 
     private boolean feederReady = false;
     private boolean forceFeedOverride = false;
@@ -352,6 +354,7 @@ public class BallMechanism {
                     currentState.name(),
                     Constants.ShooterTuning.shooterP,
                     Constants.ShooterTuning.shooterI,
+                    Constants.ShooterTuning.shooterD,
                     Constants.ShooterTuning.shooterFF,
                     atSpeed
             );
@@ -364,18 +367,25 @@ public class BallMechanism {
 
     /**
      * Monitors current RPM via encoder velocity, applies exponential low-pass filtering,
-     * and calculates motor power using Feedforward + PI (Proportional-Integral) error correction.
+     * and calculates motor power using Voltage-Compensated Feedforward + PID error correction.
      */
     private void updateShooterSpeed() {
         if (targetShooterRpm <= 0.0) {
             currentShooterRpm = 0.0;
             shooterPower = 0.0;
             integralRpmError = 0.0;
+            lastShooterRpm = 0.0;
+            pidTimer.reset();
             shooter.setPower(0.0);
             return;
         }
 
-        // Reset integral accumulator when target RPM changes
+        // Measure real delta time between updates
+        double dt = pidTimer.seconds();
+        pidTimer.reset();
+        if (dt <= 0.001 || dt > 0.1) dt = 0.02; // Guard against first frame or freeze
+
+        // Reset integral accumulator when target RPM changes significantly
         if (Math.abs(targetShooterRpm - lastRpmTarget) > 10.0) {
             integralRpmError = 0.0;
             lastRpmTarget = targetShooterRpm;
@@ -393,21 +403,34 @@ public class BallMechanism {
         // Calculate RPM error
         double rpmError = targetShooterRpm - currentShooterRpm;
 
-        // Accumulate or reset integral accumulator based on error window
-        if (Math.abs(rpmError) < 300.0) {
-            integralRpmError += rpmError * 0.02; // ~50Hz loop rate
-            integralRpmError = Math.min(1000.0, Math.max(-1000.0, integralRpmError));
+        // Voltage-Compensated Feedforward (scales feedforward power up as battery voltage drops)
+        double voltageScale = (batteryVoltage > 8.0) ? (12.0 / batteryVoltage) : 1.0;
+        double ffPower = (targetShooterRpm * Constants.ShooterTuning.shooterFF) * voltageScale;
+
+        // Proportional output
+        double pOutput = rpmError * Constants.ShooterTuning.shooterP;
+
+        // Integral accumulation with anti-windup clamping
+        if (Math.abs(rpmError) < 400.0) {
+            integralRpmError += rpmError * dt;
+            // Anti-windup cap on integral error
+            double maxIntegralOutput = 0.25; // 25% max power cap for integral
+            if (Constants.ShooterTuning.shooterI > 0) {
+                double maxIntegralError = maxIntegralOutput / Constants.ShooterTuning.shooterI;
+                integralRpmError = Math.min(maxIntegralError, Math.max(-maxIntegralError, integralRpmError));
+            }
         } else {
             integralRpmError = 0.0;
         }
-
-        // Feedforward + Proportional + Integral Error Correction using dynamic tuning parameters
-        double ffPower = targetShooterRpm * Constants.ShooterTuning.shooterFF;
-        double pOutput = rpmError * Constants.ShooterTuning.shooterP;
         double iOutput = integralRpmError * Constants.ShooterTuning.shooterI;
 
-        // Unclamped proportional correction allows power to decrease when overshooting target RPM
-        double targetPower = ffPower + pOutput + iOutput;
+        // Derivative on measurement (dampens overshoot and provides immediate boost when RPM drops)
+        double dRpm = (currentShooterRpm - lastShooterRpm) / dt;
+        double dOutput = -dRpm * Constants.ShooterTuning.shooterD;
+        lastShooterRpm = currentShooterRpm;
+
+        // Sum PIDF outputs and clamp motor power between 0.0 and 1.0
+        double targetPower = ffPower + pOutput + iOutput + dOutput;
         shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
         shooter.setPower(shooterPower);
