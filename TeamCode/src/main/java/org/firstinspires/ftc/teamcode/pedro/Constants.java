@@ -151,14 +151,12 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double BAR_OFFSET = 0.425; // right = 0.5 + 0.4 (0.9), left = 0.5 - 0.4 (0.1)
 
         // Stopper Servo Positions
-        public static double STOPPER_NEUTRAL_POS = 0.3;
         public static double STOPPER_OPEN_POS = 0.5;
         public static double STOPPER_CLOSED_POS = 0.3;
 
         // Feeder CRServo Power Levels (-1.0 to 1.0)
         public static double FEEDER_SHOOT_POWER = -0.5; // Slowed down from -1.0 so balls aren't fed too fast
         public static double FEEDER_HOLD_POWER = 0.0;  // Holding position (stopped)
-        public static double FEEDER_FORWARD_POWER = 1.0;
     }
 
     // Motor Hardware Mappings & Config Constants
@@ -174,7 +172,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         // Shooter Motor & Velocity Config
         public static double SHOOTER_MAX_RPM = 5500.0;      // Physical motor max RPM at full 12-14V battery voltage
         public static double SHOOTER_IDLE_RPM = 2500.0;     // Predefined idle speed (2500 RPM)
-        public static double SHOOTER_SHOOT_RPM = 4350.0;    // Target shooting speed (4600 RPM)
+        public static double SHOOTER_SHOOT_RPM = 4350.0;    // Target shooting speed (4350 RPM)
         public static double SHOOTER_RPM_TOLERANCE = 150.0;  // 150 RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.8; // Maximum wait time before forced feed
         public static double SHOOTER_TRANSFER_DELAY_SEC = 0.5; // Delay before starting transfer intake motor after feeder starts
@@ -183,7 +181,6 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_I = 0.00005;         // Integral gain for steady-state RPM error
         public static double SHOOTER_D = 0.00001;         // Derivative gain for damping overshoot & recovery drops
         public static double SHOOTER_FILTER_ALPHA = 0.25;  // Low-pass filter smoothing factor (0.0 to 1.0)
-        public static double SHOOTER_MAX_BOOST_POWER = 0.20; // Maximum power boost above feedforward
     }
 
     // Dynamic Shooter PID Tuning & Logging Config
@@ -191,9 +188,9 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static boolean ENABLE_SHOOTER_TUNING = true;
 
         // Dynamic PID values (mutable for live tuning via Gamepad 2)
-        public static double shooterP = 0.0004;
-        public static double shooterI = 0.00005;
-        public static double shooterD = 0.00001;
+        public static double shooterP = Motors.SHOOTER_P;
+        public static double shooterI = Motors.SHOOTER_I;
+        public static double shooterD = Motors.SHOOTER_D;
         public static double shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM; // Feedforward constant (~0.0001818)
 
         public enum TuningParameter {
