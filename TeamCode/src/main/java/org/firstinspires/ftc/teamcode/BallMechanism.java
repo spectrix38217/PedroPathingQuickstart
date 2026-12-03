@@ -52,8 +52,10 @@ public class BallMechanism {
     private double lastRpmTarget = 0.0;
 
     private boolean feederReady = false;
+    private boolean forceFeedOverride = false;
     private boolean initialRampUpCompleted = false;
     private final ElapsedTime shootingTimer = new ElapsedTime();
+    private final ElapsedTime feederTimer = new ElapsedTime();
 
     public BallMechanism(HardwareMap hardwareMap) {
         barLeft = hardwareMap.get(Servo.class, Constants.Servos.BAR_LEFT_NAME);
@@ -200,6 +202,7 @@ public class BallMechanism {
         if (currentState != State.IDLE) {
             currentState = State.IDLE;
             feederReady = false;
+            forceFeedOverride = false;
             closeStopper();
             rgbLight.setPurple();
         }
@@ -406,6 +409,14 @@ public class BallMechanism {
     // Getters for telemetry and state monitoring
     public State getCurrentState() {
         return currentState;
+    }
+
+    public void setForceFeedOverride(boolean override) {
+        this.forceFeedOverride = override;
+    }
+
+    public boolean isForceFeedOverride() {
+        return forceFeedOverride;
     }
 
     public boolean isFeederReady() {

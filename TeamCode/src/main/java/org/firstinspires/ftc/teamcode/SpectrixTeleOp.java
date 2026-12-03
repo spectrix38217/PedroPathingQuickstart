@@ -327,7 +327,8 @@ public class SpectrixTeleOp extends OpMode {
 
         // Ball Mechanism Controls (Intake Toggle Normal/Reverse, Outtake, Shooting)
         if (gamepad1.right_bumper && !dpadActive && !gamepad1.left_bumper) {
-            // Right Bumper alone: Shoot (Shooter at 5200 RPM) - turns intake off when released
+            // Right Bumper alone: Shoot - holding B forces feed regardless of RPM
+            ballMechanism.setForceFeedOverride(gamepad1.b);
             ballMechanism.startShooting();
         } else if (gamepad1.left_bumper && !gamepad1.right_bumper && !gamepad1.x) {
             // Left Bumper alone: Outtake (Transfer motor backwards -0.6) - turns intake off when released
@@ -415,7 +416,10 @@ public class SpectrixTeleOp extends OpMode {
         telemetry.addData("build", BuildConfig.BUILD_TIME);
         telemetry.addData("position", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
         telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM [ShootTarget: %.0f RPM] (Pwr: %.2f)", ballMechanism.getCurrentShooterRpm(), ballMechanism.getTargetShootRpm(), ballMechanism.getTargetShootRpm(), ballMechanism.getShooterPower()));
-        telemetry.addData("state", String.format(Locale.US, "Mech: %s | AutoDrive: %s", ballMechanism.getCurrentState(), automatedDrive ? activeTargetName : "OFF"));
+        telemetry.addData("state", String.format(Locale.US, "Mech: %s%s | AutoDrive: %s",
+                ballMechanism.getCurrentState(),
+                (ballMechanism.getCurrentState() == BallMechanism.State.SHOOTING && ballMechanism.isForceFeedOverride()) ? " [FORCE FEED]" : "",
+                automatedDrive ? activeTargetName : "OFF"));
         boolean inAutoAimZone = AutoAim.isInArea(pose.x(), pose.y());
         telemetry.addData("autoAim", (gamepad1.right_trigger > 0.5 && inAutoAimZone) ? String.format(Locale.US, "ACTIVE (Target: %.2f°)", Math.toDegrees(AutoAim.getInterpolatedHeadingRadians(pose.x(), pose.y()))) : (inAutoAimZone ? "READY (Hold RT)" : "OUT OF ZONE"));
         telemetry.addData("posLock", follower.holding() ? String.format(Locale.US, "X: %.2f, Y: %.2f", pose.x(), pose.y()) : "OFF");
