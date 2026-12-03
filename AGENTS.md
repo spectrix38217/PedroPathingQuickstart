@@ -23,9 +23,13 @@ This document records the established architectural patterns, hardware configura
    - **Stationary Position & Heading Lock (Defense Resistance)**: When the driver is not steering (`|left_stick_y| <= 0.05`, `|left_stick_x| <= 0.05`, right stick magnitude `< 0.20`), a 350ms settling window (`SETTLING_DELAY_SEC = 0.35`) allows heavy rotational and translational momentum to coast down naturally before engaging `follower.hold(targetPositionPose)` to hold both position $(X, Y)$ and heading ($\theta$) against defense/pushing.
    - **Subsystem Encapsulation & State Machine**: Non-drivetrain mechanism hardware is encapsulated in `BallMechanism.java`, governed by an internal state machine (`IDLE`, `INTAKE`, `OUTTAKE`, `SHOOTING`).
    - **Intake Toggle State**: `X` button toggles `INTAKE` mode ON and OFF. Driving the robot does not affect intake state. Outtaking (`L1`) or Shooting (`R1`) interrupts and turns off intake mode.
-   - **Low-Pass Filtered Shooter PI Control**: High-speed flywheel velocity is monitored via encoder feedback (`shooter.getVelocity()`) in `RUN_WITHOUT_ENCODER` mode to avoid REV Control Hub firmware PID conflicts. Raw RPM is smoothed using an exponential low-pass filter ($\alpha = 0.25$) and maintained using a Feedforward + PI (Proportional-Integral) error correction algorithm with anti-windup clamping (`updateShooterSpeed()`).
-   - **Shooter Speed Adjustment**: `adjustShooterRpm(±100.0)` dynamically tunes target RPM (target shooting RPM when shooting, or target idle RPM when idle).
-   - **Shooter Ramp-Up & Continuous Feed Shooting Strategy**: When shooting, the shooter flywheel ramps to 4600 RPM default (adjustable via `L2 + D-Pad Left/Right`). The feeder servo and transfer motor wait until the flywheel reaches target velocity within a **150 RPM** buffer (`SHOOTER_RPM_TOLERANCE = 150.0`) OR a 1.0s timeout expires. Once ready, the stopper servo OPENS ($0.5$), and both feeder servo and transfer motor run continuously to feed the shooter. Maximum corrective boost power above feedforward is capped (`SHOOTER_MAX_BOOST_POWER = 0.20`) with instant integral reset on overspeed to prevent aggressive re-ramp overshooting after a ball is shot.
+   - **Voltage-Compensated PIDF Flywheel Control**: High-speed flywheel velocity is monitored via encoder feedback (`shooter.getVelocity()`) in `RUN_WITHOUT_ENCODER` mode to avoid REV Control Hub firmware PID conflicts. Raw RPM is smoothed using an exponential low-pass filter ($\alpha = 0.25$) and calculated using real delta-time ($\Delta t$) updates (`updateShooterSpeed()`). Feedforward power scales dynamically with battery voltage ($\text{Power}_{FF} = [\text{TargetRPM} \times F_{\text{coeff}}] \times [12.0\text{V} / V_{\text{battery}}]$), while Proportional, Anti-Windup Integral, and Derivative-on-Measurement ($- \frac{d\text{RPM}}{dt} \times D$) terms damp overshoot and instantly boost power during recovery drops.
+   - **Shooter Speed Adjustment**: `adjustShooterRpm(±100.0)` dynamically tunes target RPM (target shooting RPM when shooting, or target idle RPM when idle). Default shooting target is `4350.0` RPM.
+   - **Staged Feed Shooting & Delayed Intake Sequence**: When shooting (`R1`), the flywheel ramps to target velocity. Once within the **150 RPM** tolerance window (`SHOOTER_RPM_TOLERANCE = 150.0`) or a 0.8s recovery timeout (`SHOOTER_RAMP_TIMEOUT_SEC = 0.8`) expires:
+     1. The stopper servo OPENS ($0.5$) and the feeder CRServo starts feeding immediately (power `-0.5`).
+     2. The transfer intake motor waits **0.5 seconds** (`SHOOTER_TRANSFER_DELAY_SEC = 0.5`) before turning on to allow the feeder to clear initial balls smoothly without jam.
+   - **Force-Feed Override**: Holding **Right Bumper (`R1`) + B Button** activates force-feed override (`setForceFeedOverride(true)`), forcing the stopper to open and feeder/transfer to run continuously regardless of current flywheel RPM.
+   - **Asynchronous CSV Logging & Live Gamepad 2 Tuning**: When `ENABLE_SHOOTER_TUNING = true`, `ShooterLogger.java` pushes loop telemetry (RPM, power, voltage, state, PIDF values) to a thread-safe `ArrayBlockingQueue` and writes to `/sdcard/FIRST/shooter_logs/` via a background thread (0ms main loop overhead). Operators can tune PIDF gains live on Gamepad 2 (`X` for P, `Y` for I, `A` for D, `B` for FF, and D-Pad Up/Down to adjust values).
    - **Position Preservation & Handoff**: `OpModeStorage.autonomousEndPose` and `SpectrixTeleOp.startingPose` preserve the robot's field pose seamlessly between Autonomous and TeleOp.
 3. **Autonomous Architecture**:
    - Standard Sequential `LinearOpMode` implementations (`SpectrixAutoPositionA`, `SpectrixAutoPositionB`, `SpectrixAutoPositionC`, `SpectrixAutoTest`).
@@ -60,15 +64,15 @@ This document records the established architectural patterns, hardware configura
 
 ### Mechanism Hardware Mappings (`BallMechanism`)
 - **Flower Release Servos**:
-  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, offset: `-0.45` = `0.05`)
-  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, offset: `+0.45` = `0.95`)
+  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, offset: `-0.425` = `0.075`)
+  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, offset: `+0.425` = `0.925`)
 - **Stopper Servo**:
-  - `stopper` — Servo (Hardware map name: `"stopper"`, open: `0.5`, closed: `0.3` by default; opens automatically when shooter flywheel is at speed during `SHOOTING` and closes immediately upon release)
+  - `stopper` — Servo (Hardware map name: `"stopper"`, open: `0.5`, closed: `0.3` by default; opens automatically during `SHOOTING` when flywheel is at speed or override is active)
 - **Feeder, Transfer & Shooter**:
-  - `feeder` — Continuous Rotation Servo (Hardware map name: `"feeders"`, shoot power: `-1.0`, hold: `0.0`)
+  - `feeder` — Continuous Rotation Servo (Hardware map name: `"feeders"`, shoot power: `-0.5`, hold: `0.0`)
   - `transfer` — Motor (Hardware map name: `"transfer"`, intake power: `0.8`, outtake: `-0.6`, zero power behavior: `BRAKE`)
 - **Shooter Flywheel**:
-  - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5000.0` RPM, idle speed: `2500.0` RPM, shooting speed: `4600.0` RPM, zero power behavior: `FLOAT`)
+  - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5500.0` RPM, idle speed: `2500.0` RPM, target shooting speed: `4350.0` RPM, zero power behavior: `FLOAT`)
 - **RGB Indicator Light (`RgbLight`)**:
   - `light` — Servo (Hardware map name: `"light"`, PWM range: `500` to `2500`µs). Controlled via `RgbLight.java` class. Default color is Purple (`0.700` / `1900`µs). In TeleOp, changes to Cyan (`0.550` / `1600`µs) ONLY when inside the Auto Aim zone (shooting or not), Purple otherwise. In Autonomous, light is Cyan while shooting regardless of position, Purple otherwise. Cycles Purple and Cyan at 0.5s intervals upon completion of Autonomous OpModes.
 
@@ -77,7 +81,7 @@ This document records the established architectural patterns, hardware configura
 ## 3. Code Standards & Architecture Guidelines
 
 ### Subsystem Design Rules
-- **Centralized Constants**: All hardware map names, servo positions, motor power levels, and RPM targets MUST be defined in `Constants.java` (`Constants.Servos`, `Constants.Motors`).
+- **Centralized Constants**: All hardware map names, servo positions, motor power levels, and RPM targets MUST be defined in `Constants.java` (`Constants.Servos`, `Constants.Motors`, `Constants.ShooterTuning`).
 - **Encapsulation**: Non-drivetrain hardware MUST be encapsulated inside dedicated subsystem classes (e.g., `BallMechanism.java`).
 - **Initialization**: Drive and localizers must be instantiated via `Constants.create(hardwareMap)`. Subsystem classes must accept `HardwareMap` in their constructor.
 - **Mandatory Subsystem Updates**: Subsystem state machines and velocity loops (`ballMechanism.update()`) MUST be called once per loop iteration in `loop()`.
@@ -85,7 +89,7 @@ This document records the established architectural patterns, hardware configura
   - `build`: Always first line (`BuildConfig.BUILD_TIME`).
   - `position`: `X: %.2f in, Y: %.2f in, H: %.2f°`.
   - `shooterRPM`: Prominent top parameter `%.0f / %.0f RPM [ShootTarget: %.0f RPM] (Pwr: %.2f)`.
-  - `state`: Prominent top parameter `Mech: %s | AutoDrive: %s`.
+  - `state`: Prominent top parameter `Mech: %s%s | AutoDrive: %s`.
 
 ### Loop Safety & Non-Blocking Rules
 - **Strict Non-Blocking TeleOp**: `loop()` MUST be non-blocking. Never call `Thread.sleep()` or blocking `while` loops inside TeleOp.
@@ -99,17 +103,20 @@ This document records the established architectural patterns, hardware configura
 | **Left Trigger (`L2`)**                                  | Analog Slow Driving Speed (scales max speed down to `slowModeMultiplier`) |
 | **Left Trigger (`L2`) + D-Pad Up / Down**                | Adjusts `slowModeMultiplier` in steps of `0.1` (clamped between `0.1` and `1.0`) |
 | **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `100` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
-| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, $0.5$) or Down (`barDown()`, $0.5 \pm 0.45$) |
+| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, $0.5$) or Down (`barDown()`, $0.5 \pm 0.425$) |
 | **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $80\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
 | **Left Bumper (`L1`) (without X or D-Pad)**              | BallMechanism: State transition to `OUTTAKE` (`transfer` motor backwards $60\%$ / `-0.6`); turns intake OFF when released |
-| **Right Bumper (`R1`) (without D-Pad)**                  | BallMechanism: State transition to `SHOOTING` (shooter @ 4750 RPM default, stopper OPEN $0.5$ when at speed, `feeder` CRServo reverse $-1.0$, `transfer` motor continuous $80\%$ / `0.8`); turns intake OFF when released |
+| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4350 RPM target, stopper OPEN $0.5$ & feeder $-0.5$ when at speed, transfer motor continuous $80\%$ after 0.5s delay); turns intake OFF when released |
+| **Right Bumper (`R1`) + B Button**                        | **Force-Feed Override**: Forces stopper to open and feeder/transfer to run continuously regardless of flywheel RPM |
 | **D-Pad Up / Down / Left / Right (alone)**               | **Directional Driving**: Drives straight in field-centric direction Forward (Up), Backward (Down), Strafe Left (Left), or Strafe Right (Right) while maintaining heading lock. |
 | **Y + D-Pad Up / Down / Left / Right**                   | Saves current robot pose and heading to Slot 1 (Up), Slot 2 (Down), Slot 3 (Left), or Slot 4 (Right) |
 | **A + D-Pad Up / Down / Left / Right**                   | Recalls and drives autonomously to user-saved pose Slot 1 (Up), Slot 2 (Down), Slot 3 (Left), or Slot 4 (Right) |
 | **Right Bumper (`R1`) + D-Pad Up / Down / Left / Right** | Recalls pre-coded preset positions: Parking Blue (Up: 26.68, -49.84, 90°), Parking Red (Down: 99.27, 74.51, 270°), Shooting Area Left (Left: 17.21, 10.67, 360°), Shooting Area Right (Right: 113.19, 9.84, 180°) |
+| **Gamepad 2 (Operator) X / Y / A / B**                   | Selects dynamic PIDF tuning parameter: `X` = P gain, `Y` = I gain, `A` = D gain, `B` = Feedforward (FF) gain |
+| **Gamepad 2 (Operator) D-Pad Up / Down**                 | Increments or decrements the selected dynamic PIDF tuning parameter live |
 | **Left Bumper + Right Bumper + X**                       | Recalibrates robot position to origin `(0, 0, 0°)` |
-| **B Button**                                             | Aborts automated return-to-position drive |
+| **B Button (when auto-driving)**                         | Aborts automated return-to-position drive |
 
 ---
 
@@ -118,23 +125,26 @@ This document records the established architectural patterns, hardware configura
 The following files represent the **golden reference implementations** for this repository:
 
 1. **TeleOp Implementation**:
-   - [SpectrixTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixTeleOp.java) — Golden reference for Field-Centric TeleOp, Position & Heading Lock, Analog Slow Mode, Position Save/Return, and Subsystem integration.
+   - [SpectrixTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixTeleOp.java) — Golden reference for Field-Centric TeleOp, Position & Heading Lock, Analog Slow Mode, Position Save/Return, Live Gamepad 2 PIDF Tuning, Force-Feed Override, and Subsystem integration.
 
 2. **Mechanism Subsystem & Light Controller Implementation**:
-   - [BallMechanism.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BallMechanism.java) — Golden reference for non-drivetrain mechanism encapsulation (`barLeft`, `barRight`, `stopper`, `feeder`, `transfer`, `shooter`, `rgbLight`).
+   - [BallMechanism.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BallMechanism.java) — Golden reference for non-drivetrain mechanism encapsulation (`barLeft`, `barRight`, `stopper`, `feeder`, `transfer`, `shooter`, `rgbLight`), voltage-compensated PIDF flywheel control, 0.5s transfer delay, and force-feed override logic.
    - [RgbLight.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RgbLight.java) — Standalone driver class for goBILDA RGB indicator light PWM control.
 
-3. **Standard Autonomous Implementation**:
-   - [SpectrixAutoPositionA.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionA.java) — Autonomous OpMode for Position A starting location (starts at $(0, 22.64)$ @ $0^\circ$, drives to $(33.39, 11.77)$ @ $62.5^\circ$, launches 4 balls at 4750 RPM, drives to $(19.53, 40.55)$, intaking at $0.25$ speed to $(11.3, 37.64)$, drives back to intermediate, raises bar, drives to $(6, 88.64)$ @ $0^\circ$, and hands off pose).
-   - [SpectrixAutoPositionB.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionB.java) — Autonomous OpMode for Position B starting location (starts at $(0, 56.65)$ @ $0^\circ$, drives to $(42.17, 5.27)$ @ $73.26^\circ$, shoots for 4s, intaking traversal via $(27.64, 41.37)$ to $(10.87, 40.98)$ @ $0.25$ speed, raises bar, drives to $(7.13, 90.74)$ @ $0^\circ$, and hands off pose).
-   - [SpectrixAutoPositionC.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionC.java) — Autonomous OpMode for Position C starting location (starts at $(0, 126.26)$ @ $0^\circ$, drives to $(42.40, 118.30)$ @ $285.26^\circ$, holds 7s, shoots 4s, drives to intermediate $(42.44, 112.00)$ @ $90^\circ$, lowers bar & intaking at $0.25$ speed to $(43.19, 118.5)$ @ $90^\circ$, intakes 3s, drives backwards 8 inches to $(43.19, 110.50)$ @ $90^\circ$, raises bar, drives back to $(42.40, 118.30)$ @ $285.26^\circ$ & shoots 4s, drives to $(6.61, 106.18)$ @ $0^\circ$, holds 1s and hands off pose).
+3. **Asynchronous Data Logger**:
+   - [ShooterLogger.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/ShooterLogger.java) — Golden reference for low-overhead, non-blocking asynchronous CSV logging using a thread-safe `ArrayBlockingQueue` and background writer thread.
+
+4. **Standard Autonomous Implementation**:
+   - [SpectrixAutoPositionA.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionA.java) — Autonomous OpMode for Position A starting location.
+   - [SpectrixAutoPositionB.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionB.java) — Autonomous OpMode for Position B starting location.
+   - [SpectrixAutoPositionC.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionC.java) — Autonomous OpMode for Position C starting location.
    - [SpectrixAutoTest.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoTest.java) — Golden reference for sample procedural execution with Pedro Pathing.
 
-4. **Servo Calibration Implementation**:
+5. **Servo Calibration Implementation**:
    - [BarCalibTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BarCalibTeleOp.java) — Golden reference for tuning and calibrating servo positions.
 
-5. **Hardware & Localizer Configuration**:
-   - [Constants.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/Constants.java) — Golden reference for Mecanum drivetrain, OctoQuad localizer, Foresight algorithm settings, and mechanism constants.
+6. **Hardware & Localizer Configuration**:
+   - [Constants.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/Constants.java) — Golden reference for Mecanum drivetrain, OctoQuad localizer, Foresight algorithm settings, dynamic `ShooterTuning` constants, and mechanism parameters.
 
 ---
 
