@@ -40,6 +40,9 @@ public class BallMechanism {
     private State currentState = State.IDLE;
     private boolean barIsDown = false;
 
+    private double batteryVoltage = 12.5;
+    private ShooterLogger shooterLogger;
+
     private double targetShootRpm = Constants.Motors.SHOOTER_SHOOT_RPM;
     private final double targetIdleRpm = Constants.Motors.SHOOTER_IDLE_RPM;
     private double targetShooterRpm = Constants.Motors.SHOOTER_IDLE_RPM;
@@ -63,6 +66,10 @@ public class BallMechanism {
         rgbLight = new RgbLight(hardwareMap);
 
         transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
+            shooterLogger = new ShooterLogger();
+        }
 
         // RUN_WITHOUT_ENCODER allows custom software PI loop to control raw motor PWM without Control Hub firmware conflict
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -322,6 +329,23 @@ public class BallMechanism {
 
         // Update flywheel velocity controller with low-pass filtering
         updateShooterSpeed();
+
+        // Log telemetry data asynchronously if tuning mode enabled
+        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING && shooterLogger != null) {
+            boolean atSpeed = Math.abs(currentShooterRpm - targetShooterRpm) <= Constants.Motors.SHOOTER_RPM_TOLERANCE;
+            shooterLogger.log(
+                    System.currentTimeMillis() / 1000.0,
+                    targetShooterRpm,
+                    currentShooterRpm,
+                    shooterPower,
+                    batteryVoltage,
+                    currentState.name(),
+                    Constants.ShooterTuning.shooterP,
+                    Constants.ShooterTuning.shooterI,
+                    Constants.ShooterTuning.shooterFF,
+                    atSpeed
+            );
+        }
     }
 
     public RgbLight getRgbLight() {
@@ -367,10 +391,10 @@ public class BallMechanism {
             integralRpmError = 0.0;
         }
 
-        // Feedforward + Proportional + Integral Error Correction
-        double ffPower = targetShooterRpm / Constants.Motors.SHOOTER_MAX_RPM;
-        double pOutput = rpmError * Constants.Motors.SHOOTER_P;
-        double iOutput = integralRpmError * Constants.Motors.SHOOTER_I;
+        // Feedforward + Proportional + Integral Error Correction using dynamic tuning parameters
+        double ffPower = targetShooterRpm * Constants.ShooterTuning.shooterFF;
+        double pOutput = rpmError * Constants.ShooterTuning.shooterP;
+        double iOutput = integralRpmError * Constants.ShooterTuning.shooterI;
 
         // Unclamped proportional correction allows power to decrease when overshooting target RPM
         double targetPower = ffPower + pOutput + iOutput;
@@ -422,5 +446,24 @@ public class BallMechanism {
 
     public double getStopperPosition() {
         return stopper.getPosition();
+    }
+
+    public void setBatteryVoltage(double voltage) {
+        this.batteryVoltage = voltage;
+    }
+
+    public double getBatteryVoltage() {
+        return batteryVoltage;
+    }
+
+    public ShooterLogger getShooterLogger() {
+        return shooterLogger;
+    }
+
+    public void closeLogger() {
+        if (shooterLogger != null) {
+            shooterLogger.close();
+            shooterLogger = null;
+        }
     }
 }

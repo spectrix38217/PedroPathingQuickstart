@@ -12,6 +12,8 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.Locale;
 
@@ -72,6 +74,23 @@ public class SpectrixTeleOp extends OpMode {
     private boolean previousDpadLeft = false;
     private boolean previousDpadRight = false;
 
+    // Voltage Sensing & Sampling
+    private VoltageSensor voltageSensor;
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+    private double currentVoltage = 12.5;
+
+    // Gamepad 2 PID Live Tuning Controls
+    private Constants.ShooterTuning.TuningParameter selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
+    private double pStep = 0.00005;
+    private double iStep = 0.00001;
+    private double ffStep = 0.00001;
+
+    private boolean prevG2X = false;
+    private boolean prevG2Y = false;
+    private boolean prevG2B = false;
+    private boolean prevG2DpadUp = false;
+    private boolean prevG2DpadDown = false;
+
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -80,6 +99,15 @@ public class SpectrixTeleOp extends OpMode {
 
         // Initialize Ball Mechanism Subsystem
         ballMechanism = new BallMechanism(hardwareMap);
+
+        try {
+            if (!hardwareMap.voltageSensor.entrySet().isEmpty()) {
+                voltageSensor = hardwareMap.voltageSensor.iterator().next();
+                currentVoltage = voltageSensor.getVoltage();
+            }
+        } catch (Exception ignored) {
+        }
+        voltageTimer.reset();
 
         savedPoseUp = Pose.zero();
         savedPoseDown = Pose.zero();
@@ -104,6 +132,60 @@ public class SpectrixTeleOp extends OpMode {
     public void loop() {
         // Call this once per loop
         follower.update();
+
+        // Sample battery voltage every 100ms
+        if (voltageTimer.seconds() >= 0.1) {
+            if (voltageSensor != null) {
+                currentVoltage = voltageSensor.getVoltage();
+            }
+            voltageTimer.reset();
+        }
+        ballMechanism.setBatteryVoltage(currentVoltage);
+
+        // Process Gamepad 2 PID Live Tuning inputs
+        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
+            boolean g2x = gamepad2.x && !prevG2X;
+            boolean g2y = gamepad2.y && !prevG2Y;
+            boolean g2b = gamepad2.b && !prevG2B;
+            boolean g2Up = gamepad2.dpad_up && !prevG2DpadUp;
+            boolean g2Down = gamepad2.dpad_down && !prevG2DpadDown;
+
+            if (g2x) selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
+            if (g2y) selectedTuningParam = Constants.ShooterTuning.TuningParameter.I;
+            if (g2b) selectedTuningParam = Constants.ShooterTuning.TuningParameter.FF;
+
+            if (g2Up) {
+                switch (selectedTuningParam) {
+                    case P:
+                        Constants.ShooterTuning.shooterP += pStep;
+                        break;
+                    case I:
+                        Constants.ShooterTuning.shooterI += iStep;
+                        break;
+                    case FF:
+                        Constants.ShooterTuning.shooterFF += ffStep;
+                        break;
+                }
+            } else if (g2Down) {
+                switch (selectedTuningParam) {
+                    case P:
+                        Constants.ShooterTuning.shooterP = Math.max(0.0, Constants.ShooterTuning.shooterP - pStep);
+                        break;
+                    case I:
+                        Constants.ShooterTuning.shooterI = Math.max(0.0, Constants.ShooterTuning.shooterI - iStep);
+                        break;
+                    case FF:
+                        Constants.ShooterTuning.shooterFF = Math.max(0.0, Constants.ShooterTuning.shooterFF - ffStep);
+                        break;
+                }
+            }
+
+            prevG2X = gamepad2.x;
+            prevG2Y = gamepad2.y;
+            prevG2B = gamepad2.b;
+            prevG2DpadUp = gamepad2.dpad_up;
+            prevG2DpadDown = gamepad2.dpad_down;
+        }
 
         boolean dpadUpPressed = gamepad1.dpad_up && !previousDpadUp;
         boolean dpadDownPressed = gamepad1.dpad_down && !previousDpadDown;
@@ -351,7 +433,23 @@ public class SpectrixTeleOp extends OpMode {
         telemetry.addData("savedRight (Pos 4)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseRight.x(), savedPoseRight.y(), Math.toDegrees(savedPoseRight.heading())));
         telemetry.addData("mechanism", String.format(Locale.US, "BarDown: %b | Stopper: %.2f | Transfer: %.2f | Feeder: %.2f", ballMechanism.isBarDown(), ballMechanism.getStopperPosition(), ballMechanism.getTransferPower(), ballMechanism.getFeederPower()));
         telemetry.addData("slowLimit", String.format(Locale.US, "%.1f", slowModeMultiplier));
+
+        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
+            telemetry.addData("shooterTuning", String.format(Locale.US, "[SEL: %s] P:%.6f I:%.6f FF:%.6f | Volt:%.2fV",
+                    selectedTuningParam, Constants.ShooterTuning.shooterP, Constants.ShooterTuning.shooterI, Constants.ShooterTuning.shooterFF, currentVoltage));
+            if (ballMechanism.getShooterLogger() != null) {
+                telemetry.addData("logFile", ballMechanism.getShooterLogger().getLogFilePath());
+            }
+        }
+
         telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        if (ballMechanism != null) {
+            ballMechanism.closeLogger();
+        }
     }
 
     private void startAutomatedDrive(Pose target, String name) {

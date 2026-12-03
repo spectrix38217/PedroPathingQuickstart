@@ -184,6 +184,20 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_MAX_BOOST_POWER = 0.20; // Maximum power boost above feedforward
     }
 
+    // Dynamic Shooter PID Tuning & Logging Config
+    public static class ShooterTuning {
+        public static boolean ENABLE_SHOOTER_TUNING = true;
+
+        // Dynamic PID values (mutable for live tuning via Gamepad 2)
+        public static double shooterP = 0.0004;
+        public static double shooterI = 0.00005;
+        public static double shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM; // Feedforward constant (~0.0001818)
+
+        public enum TuningParameter {
+            P, I, FF
+        }
+    }
+
     public static Follower create(HardwareMap h) {
         return new Follower(
                 new OctoQuadLocalizer(h, localizerConfig),
