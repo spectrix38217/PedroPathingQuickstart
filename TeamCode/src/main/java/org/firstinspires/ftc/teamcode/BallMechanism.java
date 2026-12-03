@@ -291,23 +291,30 @@ public class BallMechanism {
                     double timeSincePause = shootingTimer.seconds();
                     boolean recoveryTimeout = (timeSincePause >= Constants.Motors.SHOOTER_RAMP_TIMEOUT_SEC);
 
-                    // Allow feed if RPM is in window OR recovery timeout (0.8s) expires
-                    if (atSpeed || recoveryTimeout) {
+                    // Allow feed if RPM is in window OR recovery timeout (0.8s) expires OR force feed override is active
+                    if (atSpeed || recoveryTimeout || forceFeedOverride) {
                         feederReady = true;
+                        feederTimer.reset(); // Reset 0.5s delay timer for transfer intake wheels
                     }
                 }
 
-                // If flywheel speed drops below target window during rapid fire, close stopper & pause feeder until RPM re-stabilizes
-                if (feederReady && !atSpeed) {
+                // If flywheel speed drops below target window during rapid fire, close stopper & pause feeder until RPM re-stabilizes (unless force feed override is active)
+                if (feederReady && !atSpeed && !forceFeedOverride) {
                     feederReady = false;
                     shootingTimer.reset(); // Reset timer so recovery timeout applies if RPM struggles
                 }
 
-                if (feederReady) {
-                    // Flywheel at speed: OPEN stopper FIRST, then run feeder and transfer to release balls!
+                if (feederReady || forceFeedOverride) {
+                    // Flywheel at speed or override: OPEN stopper FIRST and start feeder immediately!
                     openStopper();
                     feeder.setPower(Constants.Servos.FEEDER_SHOOT_POWER);
-                    transfer.setPower(Constants.Motors.TRANSFER_INTAKE_POWER);
+
+                    // Wait 0.5s after starting feeder before turning on transfer intake wheels
+                    if (feederTimer.seconds() >= Constants.Motors.SHOOTER_TRANSFER_DELAY_SEC) {
+                        transfer.setPower(Constants.Motors.TRANSFER_INTAKE_POWER);
+                    } else {
+                        transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
+                    }
                 } else {
                     // Flywheel recovering: CLOSE stopper immediately, stop feeder & transfer so RPM re-stabilizes
                     closeStopper();
