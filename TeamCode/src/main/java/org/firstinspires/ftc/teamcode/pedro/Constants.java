@@ -155,8 +155,8 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         // Bar neutral position & offsets for mirrored servos with trim adjustment
         public static double BAR_NEUTRAL_POS = 0.5;
         public static double BAR_UP_OFFSET = 0.417;     // Up/resting position offset
-        public static double BAR_DOWN_OFFSET = -0.433;  // Down position offset
-        public static double BAR_RIGHT_TRIM = -0.02;    // Small trim adjustment for right servo vs left servo
+        public static double BAR_DOWN_OFFSET = -0.439;  // Down position offset
+        public static double BAR_RIGHT_TRIM = -0.025;    // Small trim adjustment for right servo vs left servo
 
         // Stopper Servo Positions
         public static double STOPPER_OPEN_POS = 0.5;

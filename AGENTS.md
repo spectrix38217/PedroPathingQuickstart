@@ -67,8 +67,8 @@ This document records the established architectural patterns, hardware configura
 
 ### Mechanism Hardware Mappings (`BallMechanism`)
 - **Flower Release Servos**:
-  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.433`)
-  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.433`, right arm trim: `-0.02`)
+  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.439`)
+  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.439`, right arm trim: `-0.025`)
 - **Stopper Servo**:
   - `stopper` — Servo (Hardware map name: `"stopper"`, open: `0.5`, closed: `0.3` by default; opens automatically during `SHOOTING` when flywheel is at speed or override is active)
 - **Feeder, Transfer & Shooter**:
@@ -106,7 +106,7 @@ This document records the established architectural patterns, hardware configura
 | **Left Trigger (`L2`)**                                  | Analog Slow Driving Speed (scales max speed down to `slowModeMultiplier`) |
 | **Left Trigger (`L2`) + D-Pad Up / Down**                | Adjusts `slowModeMultiplier` in steps of `0.1` (clamped between `0.1` and `1.0`) |
 | **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `100` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
-| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.417`) or Down (`barDown()`, offset `-0.433`, right arm trim `-0.02`) |
+| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.417`) or Down (`barDown()`, offset `-0.439`, right arm trim `-0.025`) |
 | **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $70\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
 | **Left Bumper (`L1`) (without X or D-Pad)**              | BallMechanism: State transition to `OUTTAKE` (`transfer` motor backwards $60\%$ / `-0.6`); turns intake OFF when released |

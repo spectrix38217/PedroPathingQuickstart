@@ -15,6 +15,9 @@ import java.util.Locale;
  * - Servos start at 0.5 (1500 PWM neutral position).
  * - D-Pad Up / Down: Increases / decreases the offset applied to 0.5 (+ offset for barRight, - offset for barLeft).
  * - D-Pad Right / Left: Increases / decreases the per-adjustment step size (default: 0.05, step +/- 0.01).
+ * - Left Bumper / Right Bumper: Decreases / Increases Right Arm Trim by constant step of 0.005.
+ * - A Button: Tests preset UP position (+0.417).
+ * - B Button: Tests preset DOWN position (-0.45).
  * - Y Button: Resets offset back to 0.0 (servos back to 0.5).
  */
 @TeleOp(name = "Flower Bar Calibration", group = "TeleOp")
@@ -31,6 +34,8 @@ public class FlowerBarCalibTeleOp extends OpMode {
     private boolean previousDpadLeft = false;
     private boolean previousDpadRight = false;
     private boolean previousY = false;
+    private boolean previousLb = false;
+    private boolean previousRb = false;
 
     @Override
     public void init() {
@@ -57,6 +62,8 @@ public class FlowerBarCalibTeleOp extends OpMode {
         boolean dpadLeftPressed = gamepad1.dpad_left && !previousDpadLeft;
         boolean dpadRightPressed = gamepad1.dpad_right && !previousDpadRight;
         boolean yPressed = gamepad1.y && !previousY;
+        boolean lbPressed = gamepad1.left_bumper && !previousLb;
+        boolean rbPressed = gamepad1.right_bumper && !previousRb;
         boolean aPressed = gamepad1.a;
         boolean bPressed = gamepad1.b;
 
@@ -76,12 +83,20 @@ public class FlowerBarCalibTeleOp extends OpMode {
             offset -= stepSize;
         }
 
+        // Left / Right Bumper: Decrease / Increase Right Arm Trim by constant step 0.005
+        if (lbPressed) {
+            Constants.Servos.BAR_RIGHT_TRIM = Math.max(-0.25, Constants.Servos.BAR_RIGHT_TRIM - 0.005);
+        }
+        if (rbPressed) {
+            Constants.Servos.BAR_RIGHT_TRIM = Math.min(0.25, Constants.Servos.BAR_RIGHT_TRIM + 0.005);
+        }
+
         // A Button: Preset UP Position (+0.417)
         if (aPressed) {
             offset = Constants.Servos.BAR_UP_OFFSET;
         }
 
-        // B Button: Preset DOWN Position (-0.433)
+        // B Button: Preset DOWN Position (-0.45)
         if (bPressed) {
             offset = Constants.Servos.BAR_DOWN_OFFSET;
         }
@@ -105,6 +120,8 @@ public class FlowerBarCalibTeleOp extends OpMode {
         previousDpadLeft = gamepad1.dpad_left;
         previousDpadRight = gamepad1.dpad_right;
         previousY = gamepad1.y;
+        previousLb = gamepad1.left_bumper;
+        previousRb = gamepad1.right_bumper;
 
         // Telemetry Display
         telemetry.addData("=== FLOWER BAR SERVO CALIBRATION ===", "");
@@ -118,8 +135,9 @@ public class FlowerBarCalibTeleOp extends OpMode {
         telemetry.addLine("--- CONTROLS ---");
         telemetry.addLine("D-Pad Up / Down   : Increase / Decrease Offset by Step Size");
         telemetry.addLine("D-Pad Right / Left: Increase / Decrease Step Size (+/- 0.01)");
+        telemetry.addLine("LB / RB           : Decrease / Increase Right Arm Trim (-/+ 0.005)");
         telemetry.addLine("A Button          : Test Preset UP Position (+0.417)");
-        telemetry.addLine("B Button          : Test Preset DOWN Position (-0.433)");
+        telemetry.addLine("B Button          : Test Preset DOWN Position (-0.45)");
         telemetry.addLine("Y Button          : Reset Offset to 0.0 (Servos to 0.5)");
         telemetry.update();
     }
