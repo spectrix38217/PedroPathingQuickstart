@@ -64,8 +64,8 @@ This document records the established architectural patterns, hardware configura
 
 ### Mechanism Hardware Mappings (`BallMechanism`)
 - **Flower Release Servos**:
-  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, offset: `-0.425` = `0.075`)
-  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, offset: `+0.425` = `0.925`)
+  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.433`)
+  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.433`, right arm trim: `-0.02`)
 - **Stopper Servo**:
   - `stopper` — Servo (Hardware map name: `"stopper"`, open: `0.5`, closed: `0.3` by default; opens automatically during `SHOOTING` when flywheel is at speed or override is active)
 - **Feeder, Transfer & Shooter**:
@@ -103,7 +103,7 @@ This document records the established architectural patterns, hardware configura
 | **Left Trigger (`L2`)**                                  | Analog Slow Driving Speed (scales max speed down to `slowModeMultiplier`) |
 | **Left Trigger (`L2`) + D-Pad Up / Down**                | Adjusts `slowModeMultiplier` in steps of `0.1` (clamped between `0.1` and `1.0`) |
 | **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `100` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
-| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, $0.5$) or Down (`barDown()`, $0.5 \pm 0.425$) |
+| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.417`) or Down (`barDown()`, offset `-0.433`, right arm trim `-0.02`) |
 | **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $80\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
 | **Left Bumper (`L1`) (without X or D-Pad)**              | BallMechanism: State transition to `OUTTAKE` (`transfer` motor backwards $60\%$ / `-0.6`); turns intake OFF when released |
@@ -141,7 +141,8 @@ The following files represent the **golden reference implementations** for this 
    - [SpectrixAutoTest.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoTest.java) — Golden reference for sample procedural execution with Pedro Pathing.
 
 5. **Servo Calibration Implementation**:
-   - [BarCalibTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BarCalibTeleOp.java) — Golden reference for tuning and calibrating servo positions.
+   - [BarCalibTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BarCalibTeleOp.java) — Golden reference for tuning and calibrating the stopper servo.
+   - [FlowerBarCalibTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/FlowerBarCalibTeleOp.java) — Golden reference for tuning and calibrating flower release bar servos (`barLeft`, `barRight`).
 
 6. **Hardware & Localizer Configuration**:
    - [Constants.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/Constants.java) — Golden reference for Mecanum drivetrain, OctoQuad localizer, Foresight algorithm settings, dynamic `ShooterTuning` constants, and mechanism parameters.
