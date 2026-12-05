@@ -81,10 +81,10 @@ public class SpectrixTeleOp extends OpMode {
 
     // Gamepad 2 PID Live Tuning Controls
     private Constants.ShooterTuning.TuningParameter selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
-    private double pStep = 0.00005;
-    private double iStep = 0.00001;
-    private double dStep = 0.000005;
-    private double ffStep = 0.00001;
+    private static final double P_STEP = 0.00005;
+    private static final double I_STEP = 0.00001;
+    private static final double D_STEP = 0.000005;
+    private static final double FF_STEP = 0.00001;
 
     private boolean prevG2X = false;
     private boolean prevG2Y = false;
@@ -161,31 +161,31 @@ public class SpectrixTeleOp extends OpMode {
             if (g2Up) {
                 switch (selectedTuningParam) {
                     case P:
-                        Constants.ShooterTuning.shooterP += pStep;
+                        Constants.ShooterTuning.shooterP += P_STEP;
                         break;
                     case I:
-                        Constants.ShooterTuning.shooterI += iStep;
+                        Constants.ShooterTuning.shooterI += I_STEP;
                         break;
                     case D:
-                        Constants.ShooterTuning.shooterD += dStep;
+                        Constants.ShooterTuning.shooterD += D_STEP;
                         break;
                     case FF:
-                        Constants.ShooterTuning.shooterFF += ffStep;
+                        Constants.ShooterTuning.shooterFF += FF_STEP;
                         break;
                 }
             } else if (g2Down) {
                 switch (selectedTuningParam) {
                     case P:
-                        Constants.ShooterTuning.shooterP = Math.max(0.0, Constants.ShooterTuning.shooterP - pStep);
+                        Constants.ShooterTuning.shooterP = Math.max(0.0, Constants.ShooterTuning.shooterP - P_STEP);
                         break;
                     case I:
-                        Constants.ShooterTuning.shooterI = Math.max(0.0, Constants.ShooterTuning.shooterI - iStep);
+                        Constants.ShooterTuning.shooterI = Math.max(0.0, Constants.ShooterTuning.shooterI - I_STEP);
                         break;
                     case D:
-                        Constants.ShooterTuning.shooterD = Math.max(0.0, Constants.ShooterTuning.shooterD - dStep);
+                        Constants.ShooterTuning.shooterD = Math.max(0.0, Constants.ShooterTuning.shooterD - D_STEP);
                         break;
                     case FF:
-                        Constants.ShooterTuning.shooterFF = Math.max(0.0, Constants.ShooterTuning.shooterFF - ffStep);
+                        Constants.ShooterTuning.shooterFF = Math.max(0.0, Constants.ShooterTuning.shooterFF - FF_STEP);
                         break;
                 }
             }
@@ -215,12 +215,12 @@ public class SpectrixTeleOp extends OpMode {
         double forwardInput;
         if (dpadAloneActive && gamepad1.dpad_up) forwardInput = 1.0;
         else if (dpadAloneActive && gamepad1.dpad_down) forwardInput = -1.0;
-        else forwardInput = (leftStickY * leftStickY * leftStickY) * 0.5; // Cubed for smoother proportional control, scaled to 0.5 max
+        else forwardInput = (leftStickY * leftStickY * leftStickY) * 0.8; // Cubed for smoother proportional control, scaled to 0.8 max
 
         double lateralInput;
         if (dpadAloneActive && gamepad1.dpad_left) lateralInput = 1.0;
         else if (dpadAloneActive && gamepad1.dpad_right) lateralInput = -1.0;
-        else lateralInput = (leftStickX * leftStickX * leftStickX) * 0.5; // Cubed for smoother proportional control, scaled to 0.5 max
+        else lateralInput = (leftStickX * leftStickX * leftStickX) * 0.8; // Cubed for smoother proportional control, scaled to 0.8 max
 
         double rx = -gamepad1.right_stick_x; // Flipped X component so Left/Right match field orientation
         double ry = -gamepad1.right_stick_y;  // Inverted Y component so UP is positive
