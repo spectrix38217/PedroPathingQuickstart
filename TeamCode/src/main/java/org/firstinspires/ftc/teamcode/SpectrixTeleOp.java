@@ -79,20 +79,6 @@ public class SpectrixTeleOp extends OpMode {
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double currentVoltage = 12.5;
 
-    // Gamepad 2 PID Live Tuning Controls
-    private Constants.ShooterTuning.TuningParameter selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
-    private static final double P_STEP = 0.00005;
-    private static final double I_STEP = 0.00001;
-    private static final double D_STEP = 0.000005;
-    private static final double FF_STEP = 0.00001;
-
-    private boolean prevG2X = false;
-    private boolean prevG2Y = false;
-    private boolean prevG2A = false;
-    private boolean prevG2B = false;
-    private boolean prevG2DpadUp = false;
-    private boolean prevG2DpadDown = false;
-
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -143,60 +129,6 @@ public class SpectrixTeleOp extends OpMode {
             voltageTimer.reset();
         }
         ballMechanism.setBatteryVoltage(currentVoltage);
-
-        // Process Gamepad 2 PID Live Tuning inputs
-        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
-            boolean g2x = gamepad2.x && !prevG2X;
-            boolean g2y = gamepad2.y && !prevG2Y;
-            boolean g2a = gamepad2.a && !prevG2A;
-            boolean g2b = gamepad2.b && !prevG2B;
-            boolean g2Up = gamepad2.dpad_up && !prevG2DpadUp;
-            boolean g2Down = gamepad2.dpad_down && !prevG2DpadDown;
-
-            if (g2x) selectedTuningParam = Constants.ShooterTuning.TuningParameter.P;
-            if (g2y) selectedTuningParam = Constants.ShooterTuning.TuningParameter.I;
-            if (g2a) selectedTuningParam = Constants.ShooterTuning.TuningParameter.D;
-            if (g2b) selectedTuningParam = Constants.ShooterTuning.TuningParameter.FF;
-
-            if (g2Up) {
-                switch (selectedTuningParam) {
-                    case P:
-                        Constants.ShooterTuning.shooterP += P_STEP;
-                        break;
-                    case I:
-                        Constants.ShooterTuning.shooterI += I_STEP;
-                        break;
-                    case D:
-                        Constants.ShooterTuning.shooterD += D_STEP;
-                        break;
-                    case FF:
-                        Constants.ShooterTuning.shooterFF += FF_STEP;
-                        break;
-                }
-            } else if (g2Down) {
-                switch (selectedTuningParam) {
-                    case P:
-                        Constants.ShooterTuning.shooterP = Math.max(0.0, Constants.ShooterTuning.shooterP - P_STEP);
-                        break;
-                    case I:
-                        Constants.ShooterTuning.shooterI = Math.max(0.0, Constants.ShooterTuning.shooterI - I_STEP);
-                        break;
-                    case D:
-                        Constants.ShooterTuning.shooterD = Math.max(0.0, Constants.ShooterTuning.shooterD - D_STEP);
-                        break;
-                    case FF:
-                        Constants.ShooterTuning.shooterFF = Math.max(0.0, Constants.ShooterTuning.shooterFF - FF_STEP);
-                        break;
-                }
-            }
-
-            prevG2X = gamepad2.x;
-            prevG2Y = gamepad2.y;
-            prevG2A = gamepad2.a;
-            prevG2B = gamepad2.b;
-            prevG2DpadUp = gamepad2.dpad_up;
-            prevG2DpadDown = gamepad2.dpad_down;
-        }
 
         boolean dpadUpPressed = gamepad1.dpad_up && !previousDpadUp;
         boolean dpadDownPressed = gamepad1.dpad_down && !previousDpadDown;
@@ -449,9 +381,11 @@ public class SpectrixTeleOp extends OpMode {
         telemetry.addData("mechanism", String.format(Locale.US, "BarDown: %b | Stopper: %.2f | Transfer: %.2f | Feeder: %.2f", ballMechanism.isBarDown(), ballMechanism.getStopperPosition(), ballMechanism.getTransferPower(), ballMechanism.getFeederPower()));
         telemetry.addData("slowLimit", String.format(Locale.US, "%.1f", slowModeMultiplier));
 
-        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
-            telemetry.addData("shooterTuning", String.format(Locale.US, "[SEL: %s] P:%.6f I:%.6f D:%.6f FF:%.6f | Volt:%.2fV",
-                    selectedTuningParam, Constants.ShooterTuning.shooterP, Constants.ShooterTuning.shooterI, Constants.ShooterTuning.shooterD, Constants.ShooterTuning.shooterFF, currentVoltage));
+        if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING) {
+            telemetry.addData("shooterAdaptive", String.format(Locale.US, "P:%.6f I:%.6f D:%.6f FF:%.6f | Volt:%.2fV",
+                    Constants.ShooterTuning.shooterP, Constants.ShooterTuning.shooterI, Constants.ShooterTuning.shooterD, Constants.ShooterTuning.shooterFF, currentVoltage));
+            telemetry.addData("adaptiveMetrics", String.format(Locale.US, "LastDrop: %.0f RPM | Recov: %.3fs | InterShot: %.3fs", 
+                    ballMechanism.getLastDropRpm(), ballMechanism.getLastRecoveryTimeSec(), ballMechanism.getLastInterShotIntervalSec()));
             if (ballMechanism.getShooterLogger() != null) {
                 telemetry.addData("logFile", ballMechanism.getShooterLogger().getLogFilePath());
             }

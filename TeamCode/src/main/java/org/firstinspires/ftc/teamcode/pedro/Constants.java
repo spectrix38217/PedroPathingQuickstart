@@ -14,6 +14,12 @@ import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import java.io.File;
+import java.io.FileReader;
+import java.io.BufferedReader;
+import java.io.FileWriter;
+import java.io.BufferedWriter;
+
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
@@ -185,18 +191,59 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_FILTER_ALPHA = 0.25;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
-    // Dynamic Shooter PID Tuning & Logging Config
+    // Dynamic Adaptive Shooter PID Tuning & Logging Config
     public static class ShooterTuning {
-        public static boolean ENABLE_SHOOTER_TUNING = true;
+        public static boolean ENABLE_ADAPTIVE_TUNING = true;
 
-        // Dynamic PID values (mutable for live tuning via Gamepad 2)
+        // Dynamic PID values (adapted online)
         public static double shooterP = Motors.SHOOTER_P;
         public static double shooterI = Motors.SHOOTER_I;
         public static double shooterD = Motors.SHOOTER_D;
         public static double shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM; // Feedforward constant (~0.0001818)
 
-        public enum TuningParameter {
-            P, I, D, FF
+        private static final String TUNING_FILE_PATH = "/sdcard/FIRST/shooter_tuning.txt";
+
+        public static void load() {
+            File file = new File(TUNING_FILE_PATH);
+            if (file.exists()) {
+                try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        String[] parts = line.split("=");
+                        if (parts.length == 2) {
+                            String key = parts[0];
+                            double val = Double.parseDouble(parts[1]);
+                            if (key.equals("P")) shooterP = val;
+                            else if (key.equals("I")) shooterI = val;
+                            else if (key.equals("D")) shooterD = val;
+                            else if (key.equals("FF")) shooterFF = val;
+                        }
+                    }
+                } catch (Exception e) {
+                    resetToDefaults();
+                }
+            } else {
+                resetToDefaults();
+            }
+        }
+
+        public static void resetToDefaults() {
+            shooterP = Motors.SHOOTER_P;
+            shooterI = Motors.SHOOTER_I;
+            shooterD = Motors.SHOOTER_D;
+            shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM;
+        }
+
+        public static void save() {
+            File file = new File(TUNING_FILE_PATH);
+            try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+                writer.write("P=" + shooterP + "\n");
+                writer.write("I=" + shooterI + "\n");
+                writer.write("D=" + shooterD + "\n");
+                writer.write("FF=" + shooterFF + "\n");
+            } catch (Exception e) {
+                // Ignore
+            }
         }
     }
 

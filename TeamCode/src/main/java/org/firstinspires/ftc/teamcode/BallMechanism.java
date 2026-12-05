@@ -59,7 +59,18 @@ public class BallMechanism {
     private final ElapsedTime shootingTimer = new ElapsedTime();
     private final ElapsedTime feederTimer = new ElapsedTime();
 
+    // Adaptive Tuning Metrics
+    private double lastDropRpm = 0.0;
+    private double lastRecoveryTimeSec = 0.0;
+    private double lastInterShotIntervalSec = 0.0;
+    
+    private boolean inRecovery = false;
+    private double tContact = 0.0;
+    private double tLastContact = 0.0;
+    private double rpmMin = 0.0;
+
     public BallMechanism(HardwareMap hardwareMap) {
+        Constants.ShooterTuning.load();
         barLeft = hardwareMap.get(Servo.class, Constants.Servos.BAR_LEFT_NAME);
         barRight = hardwareMap.get(Servo.class, Constants.Servos.BAR_RIGHT_NAME);
         stopper = hardwareMap.get(Servo.class, Constants.Servos.STOPPER_NAME);
@@ -70,10 +81,6 @@ public class BallMechanism {
         rgbLight = new RgbLight(hardwareMap);
 
         transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING) {
-            shooterLogger = new ShooterLogger();
-        }
 
         // RUN_WITHOUT_ENCODER allows custom software PI loop to control raw motor PWM without Control Hub firmware conflict
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -154,6 +161,7 @@ public class BallMechanism {
      * Otherwise, switches to INTAKE.
      */
     public void toggleIntakeNormal() {
+        if (currentState == State.SHOOTING) closeLogger();
         if (currentState == State.INTAKE) {
             currentState = State.IDLE;
         } else {
@@ -169,6 +177,7 @@ public class BallMechanism {
      * Otherwise, switches to INTAKE_REVERSE.
      */
     public void toggleIntakeReverse() {
+        if (currentState == State.SHOOTING) closeLogger();
         if (currentState == State.INTAKE_REVERSE) {
             currentState = State.IDLE;
         } else {
@@ -183,6 +192,7 @@ public class BallMechanism {
      */
     public void startOuttake() {
         if (currentState != State.OUTTAKE) {
+            if (currentState == State.SHOOTING) closeLogger();
             currentState = State.OUTTAKE;
             feederReady = false;
             closeStopper();
@@ -199,6 +209,13 @@ public class BallMechanism {
             feederReady = false;
             initialRampUpCompleted = false;
             shootingTimer.reset();
+            inRecovery = false;
+            tContact = 0.0;
+            
+            if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING) {
+                closeLogger();
+                shooterLogger = new ShooterLogger();
+            }
         }
     }
 
@@ -208,6 +225,7 @@ public class BallMechanism {
      */
     public void idle() {
         if (currentState != State.IDLE) {
+            if (currentState == State.SHOOTING) closeLogger();
             currentState = State.IDLE;
             feederReady = false;
             forceFeedOverride = false;
@@ -302,14 +320,8 @@ public class BallMechanism {
                     // Allow feed if RPM is in window OR recovery timeout (0.8s) expires OR force feed override is active
                     if (atSpeed || recoveryTimeout || forceFeedOverride) {
                         feederReady = true;
-                        feederTimer.reset(); // Reset 0.5s delay timer for transfer intake wheels
+                        feederTimer.reset(); // Reset delay timer for transfer intake wheels
                     }
-                }
-
-                // If flywheel speed drops below target window during rapid fire, close stopper & pause feeder until RPM re-stabilizes (unless force feed override is active)
-                if (feederReady && !atSpeed && !forceFeedOverride) {
-                    feederReady = false;
-                    shootingTimer.reset(); // Reset timer so recovery timeout applies if RPM struggles
                 }
 
                 if (feederReady || forceFeedOverride) {
@@ -324,7 +336,7 @@ public class BallMechanism {
                         transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
                     }
                 } else {
-                    // Flywheel recovering: CLOSE stopper immediately, stop feeder & transfer so RPM re-stabilizes
+                    // Waiting for INITIAL ramp up to target speed
                     closeStopper();
                     feeder.setPower(Constants.Servos.FEEDER_HOLD_POWER);
                     transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
@@ -349,7 +361,7 @@ public class BallMechanism {
         updateShooterSpeed();
 
         // Log telemetry data asynchronously if tuning mode enabled
-        if (Constants.ShooterTuning.ENABLE_SHOOTER_TUNING && shooterLogger != null) {
+        if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING && shooterLogger != null) {
             boolean atSpeed = Math.abs(currentShooterRpm - targetShooterRpm) <= Constants.Motors.SHOOTER_RPM_TOLERANCE;
             shooterLogger.log(
                     System.currentTimeMillis() / 1000.0,
@@ -435,6 +447,50 @@ public class BallMechanism {
         double dOutput = -dRpm * Constants.ShooterTuning.shooterD;
         lastShooterRpm = currentShooterRpm;
 
+        // --- ADAPTIVE TUNING LOGIC ---
+        if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING && currentState == State.SHOOTING) {
+            double sysTime = System.currentTimeMillis() / 1000.0;
+            
+            // Detect Ball Contact (Lowered threshold for 25T/35T gearing)
+            if (!inRecovery && dRpm < -500.0 && rpmError > 50.0) {
+                inRecovery = true;
+                if (tContact > 0) {
+                    tLastContact = tContact;
+                    lastInterShotIntervalSec = sysTime - tLastContact;
+                }
+                tContact = sysTime;
+                rpmMin = currentShooterRpm;
+            }
+            
+            // Track minimum RPM during recovery
+            if (inRecovery && currentShooterRpm < rpmMin) {
+                rpmMin = currentShooterRpm;
+            }
+            
+            // Detect Recovery Complete
+            if (inRecovery && Math.abs(rpmError) <= Constants.Motors.SHOOTER_RPM_TOLERANCE) {
+                inRecovery = false;
+                lastRecoveryTimeSec = sysTime - tContact;
+                lastDropRpm = targetShooterRpm - rpmMin;
+                
+                // Adaptive Tuning rules
+                // 1. Dynamic Derivative Kick for deep drops
+                if (lastDropRpm > 100.0) {
+                    Constants.ShooterTuning.shooterD += 0.000002;
+                }
+                
+                // 2. Proportional Recovery Adapt
+                if (lastInterShotIntervalSec > 0 && lastRecoveryTimeSec > 0.8 * lastInterShotIntervalSec) {
+                    Constants.ShooterTuning.shooterP += 0.00001;
+                }
+            }
+            
+            // Detect Overshoot (Relaxed boundary to prevent artificial penalization during initial spool-up)
+            if (!inRecovery && currentShooterRpm > targetShooterRpm + 150.0) {
+                Constants.ShooterTuning.shooterP = Math.max(0.0001, Constants.ShooterTuning.shooterP - 0.00002);
+            }
+        }
+
         // Sum PIDF outputs and clamp motor power between 0.0 and 1.0
         double targetPower = ffPower + pOutput + iOutput + dOutput;
         shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
@@ -483,6 +539,18 @@ public class BallMechanism {
         return targetShooterRpm;
     }
 
+    public double getLastDropRpm() {
+        return lastDropRpm;
+    }
+
+    public double getLastRecoveryTimeSec() {
+        return lastRecoveryTimeSec;
+    }
+
+    public double getLastInterShotIntervalSec() {
+        return lastInterShotIntervalSec;
+    }
+
     public double getCurrentShooterRpm() {
         return currentShooterRpm;
     }
@@ -508,6 +576,7 @@ public class BallMechanism {
     }
 
     public void closeLogger() {
+        Constants.ShooterTuning.save();
         if (shooterLogger != null) {
             shooterLogger.close();
             shooterLogger = null;
