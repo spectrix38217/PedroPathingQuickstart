@@ -107,7 +107,7 @@ This document records the established architectural patterns, hardware configura
 | **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $80\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
 | **Left Bumper (`L1`) (without X or D-Pad)**              | BallMechanism: State transition to `OUTTAKE` (`transfer` motor backwards $60\%$ / `-0.6`); turns intake OFF when released |
-| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4350 RPM target, stopper OPEN $0.5$ & feeder $-0.5$ when at speed, transfer motor continuous $80\%$ after 0.5s delay); turns intake OFF when released |
+| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4250 RPM target, stopper OPEN $0.5$ & feeder $-0.5$ when at speed, transfer motor continuous $80\%$ after 0.1s delay); turns intake OFF when released |
 | **Right Bumper (`R1`) + B Button**                        | **Force-Feed Override**: Forces stopper to open and feeder/transfer to run continuously regardless of flywheel RPM |
 | **D-Pad Up / Down / Left / Right (alone)**               | **Directional Driving**: Drives straight in field-centric direction Forward (Up), Backward (Down), Strafe Left (Left), or Strafe Right (Right) while maintaining heading lock. |
 | **Y + D-Pad Up / Down / Left / Right**                   | Saves current robot pose and heading to Slot 1 (Up), Slot 2 (Down), Slot 3 (Left), or Slot 4 (Right) |
@@ -128,7 +128,7 @@ The following files represent the **golden reference implementations** for this 
    - [SpectrixTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixTeleOp.java) — Golden reference for Field-Centric TeleOp, Position & Heading Lock, Analog Slow Mode, Position Save/Return, Live Gamepad 2 PIDF Tuning, Force-Feed Override, and Subsystem integration.
 
 2. **Mechanism Subsystem & Light Controller Implementation**:
-   - [BallMechanism.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BallMechanism.java) — Golden reference for non-drivetrain mechanism encapsulation (`barLeft`, `barRight`, `stopper`, `feeder`, `transfer`, `shooter`, `rgbLight`), voltage-compensated PIDF flywheel control, 0.5s transfer delay, and force-feed override logic.
+   - [BallMechanism.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BallMechanism.java) — Golden reference for non-drivetrain mechanism encapsulation (`barLeft`, `barRight`, `stopper`, `feeder`, `transfer`, `shooter`, `rgbLight`), voltage-compensated PIDF flywheel control, 0.1s transfer delay, and force-feed override logic.
    - [RgbLight.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RgbLight.java) — Standalone driver class for goBILDA RGB indicator light PWM control.
 
 3. **Asynchronous Data Logger**:
