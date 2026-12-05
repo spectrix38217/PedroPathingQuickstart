@@ -165,17 +165,17 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static String SHOOTER_NAME = "shooter";
 
         // Transfer Motor Power Levels
-        public static double TRANSFER_INTAKE_POWER = 0.8;   // 80% speed intake
+        public static double TRANSFER_INTAKE_POWER = 0.5;   // 50% speed intake
         public static double TRANSFER_OUTTAKE_POWER = -0.6; // 60% speed outtake (reverse)
         public static double TRANSFER_STOP_POWER = 0.0;
 
         // Shooter Motor & Velocity Config
         public static double SHOOTER_MAX_RPM = 5500.0;      // Physical motor max RPM at full 12-14V battery voltage
         public static double SHOOTER_IDLE_RPM = 2500.0;     // Predefined idle speed (2500 RPM)
-        public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed (4350 RPM)
-        public static double SHOOTER_RPM_TOLERANCE = 100.0;  // 150 RPM buffer window before stopper opens / re-stabilizes
+        public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed (4250 RPM)
+        public static double SHOOTER_RPM_TOLERANCE = 100.0;  // 100 RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.8; // Maximum wait time before forced feed
-        public static double SHOOTER_TRANSFER_DELAY_SEC = 0.1; // Delay before starting transfer intake motor after feeder starts
+        public static double SHOOTER_TRANSFER_DELAY_SEC = 0.01; // Delay before starting transfer intake motor after feeder starts
         public static double SHOOTER_TICKS_PER_REV = 28.0; // 1:1 encoder ticks per revolution
         public static double SHOOTER_P = 0.0004;          // Proportional gain for fast, active RPM correction
         public static double SHOOTER_I = 0.00005;         // Integral gain for steady-state RPM error
