@@ -2,6 +2,8 @@
 
 This document records the established architectural patterns, hardware configurations, control models, and code standards for the QuickStart FTC repository. It serves as persistent context for all future AI agents and developers working on this codebase.
 
+**CRITICAL RULE FOR ALL AGENTS & DEVELOPERS:** You MUST always keep this document up-to-date with any new architectural, hardware, or control logic changes. All updates must be concise and brief, maintaining the document's structure as a high-level reference rather than a verbose changelog.
+
 ---
 
 ## 1. Project Overview & Control Architecture
@@ -29,7 +31,8 @@ This document records the established architectural patterns, hardware configura
      1. The stopper servo OPENS ($0.5$) and the feeder CRServo starts feeding immediately (power `-0.5`).
      2. The transfer intake motor waits **0.1 seconds** (`SHOOTER_TRANSFER_DELAY_SEC = 0.1`) before turning on to allow the feeder to clear initial balls smoothly without jam.
    - **Force-Feed Override**: Holding **Right Bumper (`R1`) + B Button** activates force-feed override (`setForceFeedOverride(true)`), forcing the stopper to open and feeder/transfer to run continuously regardless of current flywheel RPM.
-   - **Asynchronous CSV Logging & Live Gamepad 2 Tuning**: When `ENABLE_SHOOTER_TUNING = true`, `ShooterLogger.java` pushes loop telemetry (RPM, power, voltage, state, PIDF values) to a thread-safe `ArrayBlockingQueue` and writes to `/sdcard/FIRST/shooter_logs/` via a background thread (0ms main loop overhead). Operators can tune PIDF gains live on Gamepad 2 (`X` for P, `Y` for I, `A` for D, `B` for FF, and D-Pad Up/Down to adjust values).
+   - **Adaptive PID & Persistence**: The system continuously tracks inter-shot recovery times and RPM drop magnitude. If a drop is too deep, the `D` gain increases automatically. If recovery is fast, `P` gain increases to tighten the loop, but relaxes if overshoot occurs. These dynamic `P`, `I`, `D`, and `FF` values are persisted to `/sdcard/FIRST/shooter_tuning.txt` and reloaded on startup.
+   - **Asynchronous CSV Logging & Live Gamepad 2 Tuning**: When `ENABLE_ADAPTIVE_TUNING = true`, `ShooterLogger.java` pushes loop telemetry (RPM, power, voltage, state, PIDF values) to a thread-safe `ArrayBlockingQueue` and writes to `/sdcard/FIRST/shooter_logs/` via a background thread (0ms main loop overhead). Operators can tune PIDF gains live on Gamepad 2 (`X` for P, `Y` for I, `A` for D, `B` for FF, and D-Pad Up/Down to adjust values).
    - **Position Preservation & Handoff**: `OpModeStorage.autonomousEndPose` and `SpectrixTeleOp.startingPose` preserve the robot's field pose seamlessly between Autonomous and TeleOp.
 3. **Autonomous Architecture**:
    - Standard Sequential `LinearOpMode` implementations (`SpectrixAutoPositionA`, `SpectrixAutoPositionB`, `SpectrixAutoPositionC`, `SpectrixAutoTest`).
@@ -69,8 +72,8 @@ This document records the established architectural patterns, hardware configura
 - **Stopper Servo**:
   - `stopper` — Servo (Hardware map name: `"stopper"`, open: `0.5`, closed: `0.3` by default; opens automatically during `SHOOTING` when flywheel is at speed or override is active)
 - **Feeder, Transfer & Shooter**:
-  - `feeder` — Continuous Rotation Servo (Hardware map name: `"feeders"`, shoot power: `-0.5`, hold: `0.0`)
-  - `transfer` — Motor (Hardware map name: `"transfer"`, intake power: `0.8`, outtake: `-0.6`, zero power behavior: `BRAKE`)
+  - `feeder` — Continuous Rotation Servo (Hardware map name: `"feeders"`, shoot power: `-0.45`, hold: `0.0`)
+  - `transfer` — Motor (Hardware map name: `"transfer"`, intake power: `0.7`, shooting power: `0.4`, outtake: `-0.6`, zero power behavior: `BRAKE`)
 - **Shooter Flywheel**:
   - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5500.0` RPM, idle speed: `2500.0` RPM, target shooting speed: `4350.0` RPM, zero power behavior: `FLOAT`)
 - **RGB Indicator Light (`RgbLight`)**:
@@ -104,10 +107,10 @@ This document records the established architectural patterns, hardware configura
 | **Left Trigger (`L2`) + D-Pad Up / Down**                | Adjusts `slowModeMultiplier` in steps of `0.1` (clamped between `0.1` and `1.0`) |
 | **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `100` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
 | **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.417`) or Down (`barDown()`, offset `-0.433`, right arm trim `-0.02`) |
-| **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $80\%$) ON <-> OFF |
+| **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $70\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
 | **Left Bumper (`L1`) (without X or D-Pad)**              | BallMechanism: State transition to `OUTTAKE` (`transfer` motor backwards $60\%$ / `-0.6`); turns intake OFF when released |
-| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4250 RPM target, stopper OPEN $0.5$ & feeder $-0.5$ when at speed, transfer motor continuous $80\%$ after 0.1s delay); turns intake OFF when released |
+| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4250 RPM target, stopper OPEN $0.5$ & feeder $-0.45$ when at speed, transfer motor continuous $40\%$ after 0.1s delay); turns intake OFF when released |
 | **Right Bumper (`R1`) + B Button**                        | **Force-Feed Override**: Forces stopper to open and feeder/transfer to run continuously regardless of flywheel RPM |
 | **D-Pad Up / Down / Left / Right (alone)**               | **Directional Driving**: Drives straight in field-centric direction Forward (Up), Backward (Down), Strafe Left (Left), or Strafe Right (Right) while maintaining heading lock. |
 | **Y + D-Pad Up / Down / Left / Right**                   | Saves current robot pose and heading to Slot 1 (Up), Slot 2 (Down), Slot 3 (Left), or Slot 4 (Right) |

@@ -331,7 +331,7 @@ public class BallMechanism {
 
                     // Wait 0.5s after starting feeder before turning on transfer intake wheels
                     if (feederTimer.seconds() >= Constants.Motors.SHOOTER_TRANSFER_DELAY_SEC) {
-                        transfer.setPower(Constants.Motors.TRANSFER_INTAKE_POWER);
+                        transfer.setPower(Constants.Motors.TRANSFER_SHOOTING_POWER);
                     } else {
                         transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
                     }

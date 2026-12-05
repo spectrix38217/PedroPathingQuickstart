@@ -154,16 +154,16 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
 
         // Bar neutral position & offsets for mirrored servos with trim adjustment
         public static double BAR_NEUTRAL_POS = 0.5;
-        public static double BAR_UP_OFFSET = 0.417;     // Up/resting position offset (+0.417)
-        public static double BAR_DOWN_OFFSET = -0.433;  // Down position offset (-0.433)
-        public static double BAR_RIGHT_TRIM = -0.02;    // Small trim adjustment for right servo vs left servo (-0.02)
+        public static double BAR_UP_OFFSET = 0.417;     // Up/resting position offset
+        public static double BAR_DOWN_OFFSET = -0.433;  // Down position offset
+        public static double BAR_RIGHT_TRIM = -0.02;    // Small trim adjustment for right servo vs left servo
 
         // Stopper Servo Positions
         public static double STOPPER_OPEN_POS = 0.5;
         public static double STOPPER_CLOSED_POS = 0.3;
 
         // Feeder CRServo Power Levels (-1.0 to 1.0)
-        public static double FEEDER_SHOOT_POWER = -0.5; // Slowed down from -1.0 so balls aren't fed too fast
+        public static double FEEDER_SHOOT_POWER = -0.6; // Constant slower speed for better consistency
         public static double FEEDER_HOLD_POWER = 0.0;  // Holding position (stopped)
     }
 
@@ -173,21 +173,25 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static String SHOOTER_NAME = "shooter";
 
         // Transfer Motor Power Levels
-        public static double TRANSFER_INTAKE_POWER = 0.5;   // 50% speed intake
-        public static double TRANSFER_OUTTAKE_POWER = -0.6; // 60% speed outtake (reverse)
+        public static double TRANSFER_INTAKE_POWER = 0.7;   // Intake speed
+        public static double TRANSFER_SHOOTING_POWER = 0.4; // Feed speed during shooting
+        public static double TRANSFER_OUTTAKE_POWER = -0.6; // Outtake speed (negative for reverse direction)
         public static double TRANSFER_STOP_POWER = 0.0;
 
         // Shooter Motor & Velocity Config
         public static double SHOOTER_MAX_RPM = 5600.0;      // Physical motor max RPM at full 12-14V battery voltage
-        public static double SHOOTER_IDLE_RPM = 2500.0;     // Predefined idle speed (2500 RPM)
-        public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed (4250 RPM)
-        public static double SHOOTER_RPM_TOLERANCE = 80.0;  // 100 RPM buffer window before stopper opens / re-stabilizes
+        public static double SHOOTER_IDLE_RPM = 2500.0;     // Predefined idle speed
+        public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed
+        public static double SHOOTER_RPM_TOLERANCE = 80.0;  // RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.8; // Maximum wait time before forced feed
         public static double SHOOTER_TRANSFER_DELAY_SEC = 0.01; // Delay before starting transfer intake motor after feeder starts
         public static double SHOOTER_TICKS_PER_REV = 28.0; // 1:1 encoder ticks per revolution
-        public static double SHOOTER_P = 0.0004;          // Proportional gain for fast, active RPM correction
+        
+        // Note: The following PIDF gains act as default fallbacks.
+        // If ShooterTuning.ENABLE_ADAPTIVE_TUNING is true, they will be overridden by the persistent values loaded from /sdcard/FIRST/shooter_tuning.txt
+        public static double SHOOTER_P = 0.00046;         // Proportional gain for fast, active RPM correction
         public static double SHOOTER_I = 0.00005;         // Integral gain for steady-state RPM error
-        public static double SHOOTER_D = 0.00001;         // Derivative gain for damping overshoot & recovery drops
+        public static double SHOOTER_D = 0.000032;        // Derivative gain for damping overshoot & recovery drops
         public static double SHOOTER_FILTER_ALPHA = 0.25;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
@@ -199,7 +203,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double shooterP = Motors.SHOOTER_P;
         public static double shooterI = Motors.SHOOTER_I;
         public static double shooterD = Motors.SHOOTER_D;
-        public static double shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM; // Feedforward constant (~0.0001818)
+        public static double shooterFF = 1.0 / Motors.SHOOTER_MAX_RPM; // Feedforward constant
 
         private static final String TUNING_FILE_PATH = "/sdcard/FIRST/shooter_tuning.txt";
 
