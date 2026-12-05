@@ -146,9 +146,11 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static String FEEDER_NAME = "feeder";
         public static String STOPPER_NAME = "stopper";
 
-        // Bar neutral position & offset for mirrored servos
+        // Bar neutral position & offsets for mirrored servos with trim adjustment
         public static double BAR_NEUTRAL_POS = 0.5;
-        public static double BAR_OFFSET = 0.425; // right = 0.5 + 0.4 (0.9), left = 0.5 - 0.4 (0.1)
+        public static double BAR_UP_OFFSET = 0.417;     // Up/resting position offset (+0.417)
+        public static double BAR_DOWN_OFFSET = -0.433;  // Down position offset (-0.433)
+        public static double BAR_RIGHT_TRIM = -0.02;    // Small trim adjustment for right servo vs left servo (-0.02)
 
         // Stopper Servo Positions
         public static double STOPPER_OPEN_POS = 0.5;

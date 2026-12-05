@@ -87,22 +87,28 @@ public class BallMechanism {
 
     /**
      * Bar Up (Neutral position): Sets both barLeft and barRight servos to 0.5.
+     * Bar Up (Resting / Default position): Sets both barLeft and barRight servos to Up position (+0.417 offset).
+     * Applies BAR_RIGHT_TRIM (-0.02) to barRight.
      */
     public void barUp() {
-        barLeft.setPosition(Constants.Servos.BAR_NEUTRAL_POS);
-        barRight.setPosition(Constants.Servos.BAR_NEUTRAL_POS);
+        double rightPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS + Constants.Servos.BAR_UP_OFFSET + Constants.Servos.BAR_RIGHT_TRIM));
+        double leftPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS - Constants.Servos.BAR_UP_OFFSET));
+        barRight.setPosition(rightPos);
+        barLeft.setPosition(leftPos);
         barIsDown = false;
     }
 
     /**
-     * Bar Down: Lowers bar to release balls from flowers.
+     * Bar Down: Lowers bar to release balls from flowers (-0.433 offset).
      * Servos move in opposite directions due to mirrored mounting:
-     * - barRight goes to positive offset from 0.5 (0.5 + 0.467 = 0.967)
-     * - barLeft goes to negative offset from 0.5 (0.5 - 0.467 = 0.033)
+     * - barRight = 0.5 + BAR_DOWN_OFFSET + BAR_RIGHT_TRIM
+     * - barLeft  = 0.5 - BAR_DOWN_OFFSET
      */
     public void barDown() {
-        barRight.setPosition(Constants.Servos.BAR_NEUTRAL_POS + Constants.Servos.BAR_OFFSET);
-        barLeft.setPosition(Constants.Servos.BAR_NEUTRAL_POS - Constants.Servos.BAR_OFFSET);
+        double rightPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS + Constants.Servos.BAR_DOWN_OFFSET + Constants.Servos.BAR_RIGHT_TRIM));
+        double leftPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS - Constants.Servos.BAR_DOWN_OFFSET));
+        barRight.setPosition(rightPos);
+        barLeft.setPosition(leftPos);
         barIsDown = true;
     }
 
