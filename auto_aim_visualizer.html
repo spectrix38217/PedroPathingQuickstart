@@ -156,10 +156,11 @@
 
         .legend {
             display: flex;
-            gap: 15px;
+            gap: 12px;
             font-size: 12px;
             margin-top: 8px;
             justify-content: space-between;
+            flex-wrap: wrap;
         }
 
         .legend-item {
@@ -193,12 +194,12 @@
                     <span>Area 2</span>
                 </div>
                 <div class="legend-item">
-                    <div class="legend-color" style="background: #ffffff; border-radius: 50%;"></div>
-                    <span>Heading Vector</span>
+                    <div class="legend-color" style="background: #00d2ff; border-radius: 50%;"></div>
+                    <span>Target 1 (60, 60)</span>
                 </div>
                 <div class="legend-item">
-                    <div class="legend-color" style="background: #ff5555; border-radius: 50%;"></div>
-                    <span>Target (60, 60)</span>
+                    <div class="legend-color" style="background: #ff9900; border-radius: 50%;"></div>
+                    <span>Target 2 (60, 84)</span>
                 </div>
             </div>
         </div>
@@ -270,7 +271,7 @@
         let mousePos = { x: -999, y: -999 };
 
         function updateBounds() {
-            let allPts = [...(currentConfig.area1 || []), ...(currentConfig.area2 || [])];
+            let allPts = [...(currentConfig.area1 || []), ...(currentConfig.area2 || []), {x: 60, y: 60}, {x: 60, y: 84}];
             let rawMinX = Math.min(0, ...allPts.map(p => p.x));
             let rawMaxX = Math.max(144, ...allPts.map(p => p.x));
             let rawMinY = Math.min(0, ...allPts.map(p => p.y));
@@ -362,6 +363,23 @@
             draw();
         }
 
+        function drawTarget(x, y, label, color) {
+            const pos = fieldToCanvas(x, y);
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color.replace('rgb', 'rgba').replace(')', ', 0.2)').replace('#00d2ff', 'rgba(0, 210, 255, 0.2)').replace('#ff9900', 'rgba(255, 153, 0, 0.2)');
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '10px sans-serif';
+            ctx.fillText(label, pos.x + 12, pos.y + 4);
+        }
+
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -417,21 +435,11 @@
             const yMaxPx = fieldToCanvas(0, 144);
             ctx.fillText('+Y (144")', yMaxPx.x + 8, yMaxPx.y + 16);
 
-            // Draw Target Reference Point (60, 60)
-            const refPos = fieldToCanvas(60, 60);
-            ctx.strokeStyle = '#ff5555';
-            ctx.fillStyle = 'rgba(255, 85, 85, 0.2)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(refPos.x, refPos.y, 12, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#ff5555';
-            ctx.beginPath();
-            ctx.arc(refPos.x, refPos.y, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.font = '10px sans-serif';
-            ctx.fillText('Target (60, 60)', refPos.x + 14, refPos.y + 4);
+            // Draw Target 1 for Area 1 (60, 60) in Cyan
+            drawTarget(60, 60, 'Target 1 (60, 60)', '#00d2ff');
+
+            // Draw Target 2 for Area 2 (60, 84) in Orange
+            drawTarget(60, 84, 'Target 2 (60, 84)', '#ff9900');
 
             // Draw Area 1 Triangles
             ctx.fillStyle = 'rgba(0, 210, 255, 0.18)';
