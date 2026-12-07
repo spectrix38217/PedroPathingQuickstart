@@ -284,6 +284,12 @@ public class BallMechanism {
         closeStopper();
     }
 
+    private Double autoAimRpmOverride = null;
+
+    public void setAutoAimRpmOverride(Double rpm) {
+        this.autoAimRpmOverride = rpm;
+    }
+
     /**
      * Updates the Mechanism State Machine, feeder ready check, stopper control, and shooter velocity loop.
      * MUST be called once per loop iteration in TeleOp / Auto.
@@ -306,9 +312,10 @@ public class BallMechanism {
                 break;
 
             case SHOOTING:
-                setShooterSpeed(targetShootRpm);
+                double activeShootRpm = (autoAimRpmOverride != null) ? autoAimRpmOverride : targetShootRpm;
+                setShooterSpeed(activeShootRpm);
 
-                double absRpmError = Math.abs(currentShooterRpm - targetShootRpm);
+                double absRpmError = Math.abs(currentShooterRpm - activeShootRpm);
 
                 // Check if flywheel is in target speed window
                 boolean atSpeed = (absRpmError <= Constants.Motors.SHOOTER_RPM_TOLERANCE);

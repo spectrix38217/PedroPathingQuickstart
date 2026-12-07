@@ -47,37 +47,6 @@ public class Constants {
         c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
     });
 
-    /* chudbot
-    public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
-        c.name.set("octoquad");
-        c.xPodPort.set(0);
-        c.yPodPort.set(1);
-        c.ticksPerUnit.set(505.316944406);
-        c.xPodOffset.set(-0.0);
-        c.yPodOffset.set(-0.01968503937007874);
-        c.xPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-        c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-        c.globalDistanceUnit.set(DistanceUnit.INCH);
-        c.offsetUnits.set(DistanceUnit.INCH);
-        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
-        c.headingScalar.set(1.0029082363709239);
-    }); */
-
-//    public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
-//        c.name.set("octoquad");
-//        c.xPodPort.set(0);
-//        c.yPodPort.set(1);
-//        c.ticksPerUnit.set(505.316944406);
-//        c.xPodOffset.set(-1.1023622047244095);
-//        c.yPodOffset.set(0.767716535433071);
-//        c.xPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-//        c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-//        c.globalDistanceUnit.set(DistanceUnit.INCH);
-//        c.offsetUnits.set(DistanceUnit.INCH);
-//        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
-//        c.headingScalar.set(1.0097679269820663);
-//    });
-
     public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
         c.name.set("octoquad");
         c.xPodPort.set(0);
@@ -89,35 +58,10 @@ public class Constants {
         c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
-        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL);
+        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
         c.headingScalar.set(1.0095375423565784);
     });
 
-//    public static ForesightConfig foresightConfig = new ForesightConfig(
-//            c -> {
-//                Controller primaryTranslationalForward = Controller.proportional(0.23383045429363739);
-//                Controller secondaryTranslationalForward = Controller.proportional(0.08639410479668803);
-//                Controller primaryTranslationalLateral = Controller.proportional(0.318670925643722);
-//                Controller secondaryTranslationalLateral = Controller.proportional(0.11774039198139828);
-//
-//                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
-//                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
-//
-//                c.coast.set(Controller.proportionalFeedforward(0.009864046726247242));
-//                c.brake.set(Controller.proportionalFeedforward(0.008384439717310156));
-//
-//                c.headingFeedback.set(Controller.proportional(3.0749175974993683));
-//                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06741245521755912, 0.00920443775016025));
-//
-//                c.linearBrakeCoefficients.set(Matrix.diag(0.05637595951731939, 0.06042487205764109));
-//                c.quadraticBrakeCoefficients.set(Matrix.diag(0.002974695651846195, 0.0031578411591617686));
-//
-//                c.maxAchievableForwardVelocity.set(89.14539165651483);
-//                c.maxAchievableStrafeVelocity.set(76.52309304693615);
-//                c.naturalForwardDeceleration.set(17.450772847206967);
-//                c.naturalStrafeDeceleration.set(20.296567510697628);
-//            }
-//    );
 public static ForesightConfig foresightConfig = new ForesightConfig(
         c -> {
             // Lowered proportional gains by ~30% and added small D-gains to stop oscillation/shaking
@@ -154,9 +98,9 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
 
         // Bar neutral position & offsets for mirrored servos with trim adjustment
         public static double BAR_NEUTRAL_POS = 0.5;
-        public static double BAR_UP_OFFSET = 0.417;     // Up/resting position offset
-        public static double BAR_DOWN_OFFSET = -0.439;  // Down position offset
-        public static double BAR_RIGHT_TRIM = -0.025;    // Small trim adjustment for right servo vs left servo
+        public static double BAR_UP_OFFSET = 0.5;     // Up/resting position offset
+        public static double BAR_DOWN_OFFSET = -0.41;  // Down position offset
+        public static double BAR_RIGHT_TRIM = -0.022;    // Small trim adjustment for right servo vs left servo
 
         // Stopper Servo Positions
         public static double STOPPER_OPEN_POS = 0.5;

@@ -173,6 +173,7 @@ public class SpectrixTeleOp extends OpMode {
 
             boolean autoAimActive = (gamepad1.right_trigger > 0.5) && AutoAim.isInArea(follower.pose().x(), follower.pose().y());
             double autoAimHeading = autoAimActive ? AutoAim.getInterpolatedHeadingRadians(follower.pose().x(), follower.pose().y()) : 0.0;
+            Double autoAimRpm = autoAimActive ? AutoAim.getInterpolatedRpm(follower.pose().x(), follower.pose().y()) : null;
 
             if (autoAimActive) {
                 // Auto Aim active (Right Trigger held inside valid area)
@@ -189,6 +190,10 @@ public class SpectrixTeleOp extends OpMode {
 
                 follower.manual(powers);
                 isHeadingLocked = true;
+                
+                // Set RPM override with driver's offset
+                double rpmOffset = ballMechanism.getTargetShootRpm() - Constants.Motors.SHOOTER_SHOOT_RPM;
+                ballMechanism.setAutoAimRpmOverride(autoAimRpm + rpmOffset);
             } else if (isPointingHeading) {
                 // Right stick pointing steering
                 targetHeading = Math.atan2(rx, ry);
@@ -204,6 +209,7 @@ public class SpectrixTeleOp extends OpMode {
 
                 follower.manual(powers);
                 isHeadingLocked = true;
+                ballMechanism.setAutoAimRpmOverride(null);
             } else if (isDriving) {
                 // Driver is driving straight/strafing without turning -> Heading Lock
                 if (!isHeadingLocked) {
@@ -221,10 +227,12 @@ public class SpectrixTeleOp extends OpMode {
                 powers = new DrivePowers(powers.forward(), powers.strafe(), cappedTurn);
 
                 follower.manual(powers);
+                ballMechanism.setAutoAimRpmOverride(null);
             } else {
                 // Driver is NOT touching sticks or D-Pad -> Position & Heading Lock (Resists pushing)
                 isHeadingLocked = false;
                 ManualDrive.driveOrHold(follower, powers);
+                ballMechanism.setAutoAimRpmOverride(null);
             }
         } else {
             // Re-arm heading/position lock when automated drive finishes
