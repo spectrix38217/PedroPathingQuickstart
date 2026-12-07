@@ -85,6 +85,9 @@ public class SpectrixTeleOp extends OpMode {
         follower.setPose((startingPose == null) ? Pose.zero() : startingPose);
         follower.update();
 
+        // Load Auto Aim calibration JSON from APK assets or SD Card
+        AutoAim.load(hardwareMap.appContext);
+
         // Initialize Ball Mechanism Subsystem
         ballMechanism = new BallMechanism(hardwareMap);
 

@@ -1,5 +1,19 @@
 package org.firstinspires.ftc.teamcode;
 
+import android.content.Context;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+
 public class AutoAim {
 
     public static class Point3D {
@@ -46,64 +60,133 @@ public class AutoAim {
         }
     }
 
-    // Define Area 1 points as provided by the user:
-    // x: 3.39 y: 1.89 heading: 39.29 rpm: 4550
-    // x: 16.50 y: 27.36 heading: 24.84 rpm: 4350
-    // x: 53.82 y: -4.80 heading: 86.73 rpm: 4350
-    // x: 54.61 y: 12.44 heading: 84.80 rpm: 4250
-    // x: 99.72 y: -3.74 heading: 133.12 rpm: 4550
-    // x: 96.02 y: 13.07 heading: 140.81 rpm: 4350
-    private static final Point3D A1 = new Point3D(3.39, 1.89, 39.29, 4550.0);
-    private static final Point3D A2 = new Point3D(16.50, 27.36, 24.84, 4350.0);
-    private static final Point3D A3 = new Point3D(53.82, -4.80, 86.73, 4350.0);
-    private static final Point3D A4 = new Point3D(54.61, 12.44, 84.80, 4250.0);
-    private static final Point3D A5 = new Point3D(99.72, -3.74, 133.12, 4550.0);
-    private static final Point3D A6 = new Point3D(96.02, 13.07, 140.81, 4350.0);
-
-    // Triangles for Area 1
-    private static final Triangle[] AREA_1_TRIANGLES = new Triangle[] {
-        new Triangle(A1, A2, A3),
-        new Triangle(A2, A3, A4),
-        new Triangle(A3, A4, A5),
-        new Triangle(A4, A5, A6)
+    // Default Fallback Calibration Points
+    private static Point3D[] area1Points = new Point3D[] {
+        new Point3D(3.39, 1.89, 39.29, 4550.0),
+        new Point3D(16.50, 27.36, 24.84, 4350.0),
+        new Point3D(51.65, -3.74, 90.00, 4350.0),
+        new Point3D(54.61, 12.44, 84.80, 4250.0),
+        new Point3D(101.38, -1.85, 137.90, 4550.0),
+        new Point3D(96.02, 13.07, 140.81, 4350.0)
     };
 
-    // Define Area 2 points (default RPM set to 4250.0):
-    // x: 28.11 y: 125.16 heading: 299.82
-    // x: 35.67 y: 111.34 heading: 300.24
-    // x: 56.06 y: 129.41 heading: 270.27
-    // x: 54.72 y: 110.75 heading: 267.95
-    // x: 78.31 y: 110.51 heading: 233.61
-    // x: 80.87 y: 125.94 heading: 241.95
-    private static final Point3D B1 = new Point3D(28.11, 125.16, 299.82, 4250.0);
-    private static final Point3D B2 = new Point3D(35.67, 111.34, 300.24, 4250.0);
-    private static final Point3D B3 = new Point3D(56.06, 129.41, 270.27, 4250.0);
-    private static final Point3D B4 = new Point3D(54.72, 110.75, 267.95, 4250.0);
-    private static final Point3D B5 = new Point3D(80.87, 125.94, 241.95, 4250.0);
-    private static final Point3D B6 = new Point3D(78.31, 110.51, 233.61, 4250.0);
-
-    // Triangles for Area 2
-    private static final Triangle[] AREA_2_TRIANGLES = new Triangle[] {
-        new Triangle(B1, B2, B3),
-        new Triangle(B2, B3, B4),
-        new Triangle(B2, B4, B6),
-        new Triangle(B3, B4, B5),
-        new Triangle(B4, B5, B6)
+    private static Point3D[] area2Points = new Point3D[] {
+        new Point3D(7.01, 126.14, 317.21, 4650.0),
+        new Point3D(57.20, 128.78, 268.96, 4350.0),
+        new Point3D(56.46, 110.98, 267.05, 4250.0),
+        new Point3D(13.15, 107.95, 326.78, 4350.0),
+        new Point3D(105.16, 123.31, 222.72, 4650.0),
+        new Point3D(95.24, 107.01, 213.33, 4450.0)
     };
+
+    private static Triangle[] area1Triangles = createMeshTriangles(area1Points);
+    private static Triangle[] area2Triangles = createMeshTriangles(area2Points);
+    private static boolean loadedFromJson = false;
+
+    private static final String EXTERNAL_CONFIG_PATH = "/sdcard/FIRST/auto_aim_config.json";
+    private static final String ASSET_CONFIG_NAME = "auto_aim_config.json";
+
+    /**
+     * Loads calibration configuration from JSON asset file (or /sdcard/FIRST/auto_aim_config.json).
+     */
+    public static void load(Context context) {
+        String jsonStr = null;
+
+        // 1. Try reading external override on SD card
+        File externalFile = new File(EXTERNAL_CONFIG_PATH);
+        if (externalFile.exists()) {
+            try (BufferedReader reader = new BufferedReader(new FileReader(externalFile))) {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) sb.append(line);
+                jsonStr = sb.toString();
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Fall back to bundled APK asset
+        if (jsonStr == null && context != null) {
+            try (InputStream is = context.getAssets().open(ASSET_CONFIG_NAME);
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) sb.append(line);
+                jsonStr = sb.toString();
+            } catch (Exception ignored) {}
+        }
+
+        if (jsonStr != null) {
+            try {
+                JSONObject root = new JSONObject(jsonStr);
+                if (root.has("area1")) {
+                    area1Points = parsePoints(root.getJSONArray("area1"));
+                    area1Triangles = createMeshTriangles(area1Points);
+                }
+                if (root.has("area2")) {
+                    area2Points = parsePoints(root.getJSONArray("area2"));
+                    area2Triangles = createMeshTriangles(area2Points);
+                }
+                loadedFromJson = true;
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private static Point3D[] parsePoints(JSONArray jsonArray) throws Exception {
+        Point3D[] pts = new Point3D[jsonArray.length()];
+        for (int i = 0; i < jsonArray.length(); i++) {
+            JSONObject obj = jsonArray.getJSONObject(i);
+            pts[i] = new Point3D(
+                obj.getDouble("x"),
+                obj.getDouble("y"),
+                obj.getDouble("headingDeg"),
+                obj.getDouble("shootTargetRpm")
+            );
+        }
+        return pts;
+    }
+
+    public static boolean isLoadedFromJson() {
+        return loadedFromJson;
+    }
+
+    /**
+     * Programmatically generates mesh triangles from a set of calibration points.
+     * Sorts points into pairs along the X axis and builds non-overlapping triangles.
+     */
+    private static Triangle[] createMeshTriangles(Point3D[] rawPoints) {
+        if (rawPoints == null || rawPoints.length < 4) return new Triangle[0];
+
+        Point3D[] pts = rawPoints.clone();
+        Arrays.sort(pts, Comparator.comparingDouble(p -> p.x));
+
+        int numCols = pts.length / 2;
+        Point3D[] bottom = new Point3D[numCols];
+        Point3D[] top = new Point3D[numCols];
+
+        for (int i = 0; i < numCols; i++) {
+            Point3D p1 = pts[i * 2];
+            Point3D p2 = pts[i * 2 + 1];
+            bottom[i] = (p1.y <= p2.y) ? p1 : p2;
+            top[i]    = (p1.y >  p2.y) ? p1 : p2;
+        }
+
+        List<Triangle> list = new ArrayList<>();
+        for (int i = 0; i < numCols - 1; i++) {
+            list.add(new Triangle(bottom[i], top[i], bottom[i + 1]));
+            list.add(new Triangle(top[i], bottom[i + 1], top[i + 1]));
+        }
+
+        return list.toArray(new Triangle[0]);
+    }
 
     /**
      * Checks if the given (x, y) position is inside any defined auto-aim area.
      */
     public static boolean isInArea(double x, double y) {
-        for (Triangle t : AREA_1_TRIANGLES) {
-            if (t.contains(x, y)) {
-                return true;
-            }
+        for (Triangle t : area1Triangles) {
+            if (t.contains(x, y)) return true;
         }
-        for (Triangle t : AREA_2_TRIANGLES) {
-            if (t.contains(x, y)) {
-                return true;
-            }
+        for (Triangle t : area2Triangles) {
+            if (t.contains(x, y)) return true;
         }
         return false;
     }
@@ -113,17 +196,11 @@ public class AutoAim {
      * when inside a valid auto-aim area.
      */
     public static double getInterpolatedHeadingRadians(double x, double y) {
-        for (Triangle t : AREA_1_TRIANGLES) {
-            if (t.contains(x, y)) {
-                double headingDeg = t.interpolateHeading(x, y);
-                return Math.toRadians(headingDeg);
-            }
+        for (Triangle t : area1Triangles) {
+            if (t.contains(x, y)) return Math.toRadians(t.interpolateHeading(x, y));
         }
-        for (Triangle t : AREA_2_TRIANGLES) {
-            if (t.contains(x, y)) {
-                double headingDeg = t.interpolateHeading(x, y);
-                return Math.toRadians(headingDeg);
-            }
+        for (Triangle t : area2Triangles) {
+            if (t.contains(x, y)) return Math.toRadians(t.interpolateHeading(x, y));
         }
         return 0.0;
     }
@@ -133,16 +210,12 @@ public class AutoAim {
      * when inside a valid auto-aim area.
      */
     public static double getInterpolatedRpm(double x, double y) {
-        for (Triangle t : AREA_1_TRIANGLES) {
-            if (t.contains(x, y)) {
-                return t.interpolateRpm(x, y);
-            }
+        for (Triangle t : area1Triangles) {
+            if (t.contains(x, y)) return t.interpolateRpm(x, y);
         }
-        for (Triangle t : AREA_2_TRIANGLES) {
-            if (t.contains(x, y)) {
-                return t.interpolateRpm(x, y);
-            }
+        for (Triangle t : area2Triangles) {
+            if (t.contains(x, y)) return t.interpolateRpm(x, y);
         }
-        return 4250.0; // Default fallback
+        return 4250.0;
     }
 }

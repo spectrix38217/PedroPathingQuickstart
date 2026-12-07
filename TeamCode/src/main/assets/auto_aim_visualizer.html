@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto Aim Field Visualizer (90° CCW Rotated)</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1e;
+            --panel-bg: #25252b;
+            --accent-cyan: #00d2ff;
+            --accent-orange: #ff9900;
+            --text-main: #f0f0f5;
+            --text-muted: #a0a0b0;
+            --border-color: #383842;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 5px;
+            font-size: 26px;
+            color: var(--accent-cyan);
+        }
+
+        p.subtitle {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .canvas-container {
+            position: relative;
+            background-color: #121215;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            padding: 10px;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 4px;
+            cursor: crosshair;
+        }
+
+        .panel {
+            flex: 1;
+            min-width: 320px;
+            max-width: 450px;
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+        }
+
+        .readout-card {
+            background-color: #1a1a20;
+            border-left: 4px solid var(--accent-cyan);
+            border-radius: 4px;
+            padding: 12px 15px;
+        }
+
+        .readout-card.area-2 {
+            border-left-color: var(--accent-orange);
+        }
+
+        .readout-card.inactive {
+            border-left-color: #555560;
+        }
+
+        .metric-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 22px;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .metric-sub {
+            font-size: 13px;
+            color: var(--accent-cyan);
+            margin-top: 2px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 220px;
+            background-color: #16161a;
+            color: #79c0ff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button, label.file-btn {
+            background-color: #2f3542;
+            color: #fff;
+            border: 1px solid var(--border-color);
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        button:hover, label.file-btn:hover {
+            background-color: #3e4452;
+            border-color: var(--accent-cyan);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            margin-top: 8px;
+            justify-content: space-between;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Auto Aim Field Visualizer</h1>
+    <p class="subtitle">FTC Field 144" x 144" (90° CCW Rotated View: +X Up, +Y Left)</p>
+
+    <div class="main-container">
+        <div class="canvas-container">
+            <canvas id="fieldCanvas" width="600" height="600"></canvas>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgba(0, 210, 255, 0.4); border: 1px solid #00d2ff;"></div>
+                    <span>Area 1</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgba(255, 153, 0, 0.4); border: 1px solid #ff9900;"></div>
+                    <span>Area 2</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ffffff; border-radius: 50%;"></div>
+                    <span>Heading Vector Arrow</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ff5555; border-radius: 50%;"></div>
+                    <span>Center Reference (60, 60)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="readout-card" id="statusCard">
+                <div class="metric-title">Live Field Telemetry</div>
+                <div class="metric-value" id="statusText">Move mouse over field</div>
+                <div class="metric-sub" id="posText">X: --, Y: --</div>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <div class="readout-card" style="flex: 1;">
+                    <div class="metric-title">Target Heading</div>
+                    <div class="metric-value" id="headingVal">--°</div>
+                </div>
+                <div class="readout-card" style="flex: 1;">
+                    <div class="metric-title">Shooter RPM</div>
+                    <div class="metric-value" id="rpmVal">-- RPM</div>
+                </div>
+            </div>
+
+            <div class="metric-title" style="margin-top: 5px;">Config JSON (auto_aim_config.json)</div>
+            <label for="jsonInput" style="display:none">JSON Config</label>
+            <textarea id="jsonInput" spellcheck="false"></textarea>
+
+            <div class="btn-group">
+                <button onclick="applyJson()">Apply Changes</button>
+                <label class="file-btn">
+                    Upload JSON
+                    <input type="file" id="fileInput" accept=".json" onchange="loadJsonFile(event)">
+                </label>
+                <button onclick="resetDefault()">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_CONFIG = {
+            "area1": [
+                { "x": 3.39, "y": 1.89, "headingDeg": 39.29, "shootTargetRpm": 4550.0 },
+                { "x": 16.50, "y": 27.36, "headingDeg": 24.84, "shootTargetRpm": 4350.0 },
+                { "x": 51.65, "y": -3.74, "headingDeg": 90.00, "shootTargetRpm": 4350.0 },
+                { "x": 54.61, "y": 12.44, "headingDeg": 84.80, "shootTargetRpm": 4250.0 },
+                { "x": 101.38, "y": -1.85, "headingDeg": 137.90, "shootTargetRpm": 4550.0 },
+                { "x": 96.02, "y": 13.07, "headingDeg": 140.81, "shootTargetRpm": 4350.0 }
+            ],
+            "area2": [
+                { "x": 7.01, "y": 126.14, "headingDeg": 317.21, "shootTargetRpm": 4650.0 },
+                { "x": 57.20, "y": 128.78, "headingDeg": 268.96, "shootTargetRpm": 4350.0 },
+                { "x": 56.46, "y": 110.98, "headingDeg": 267.05, "shootTargetRpm": 4250.0 },
+                { "x": 13.15, "y": 107.95, "headingDeg": 326.78, "shootTargetRpm": 4350.0 },
+                { "x": 105.16, "y": 123.31, "headingDeg": 222.72, "shootTargetRpm": 4650.0 },
+                { "x": 95.24, "y": 107.01, "headingDeg": 213.33, "shootTargetRpm": 4450.0 }
+            ]
+        };
+
+        let currentConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+        let area1Triangles = [];
+        let area2Triangles = [];
+
+        const canvas = document.getElementById('fieldCanvas');
+        const ctx = canvas.getContext('2d');
+        const FIELD_SIZE = 144; // 144 inches FTC field
+
+        let mousePos = { x: -1, y: -1 };
+
+        /**
+         * 90° CCW Rotated Field Coordinate Mapping:
+         * - Field +X (0 to 144) maps UP on canvas (Canvas Y: bottom -> top)
+         * - Field +Y (0 to 144) maps LEFT on canvas (Canvas X: right -> left)
+         */
+        function fieldToCanvas(x, y) {
+            const px = canvas.width - ((y / FIELD_SIZE) * canvas.width);
+            const py = canvas.height - ((x / FIELD_SIZE) * canvas.height);
+            return { x: px, y: py };
+        }
+
+        function canvasToField(px, py) {
+            const y = (1.0 - (px / canvas.width)) * FIELD_SIZE;
+            const x = (1.0 - (py / canvas.height)) * FIELD_SIZE;
+            return { x: x, y: y };
+        }
+
+        class Triangle {
+            constructor(p1, p2, p3) {
+                this.p1 = p1;
+                this.p2 = p2;
+                this.p3 = p3;
+            }
+
+            contains(x, y) {
+                let denom = (this.p2.y - this.p3.y) * (this.p1.x - this.p3.x) + (this.p3.x - this.p2.x) * (this.p1.y - this.p3.y);
+                if (Math.abs(denom) < 1e-9) return false;
+                let l1 = ((this.p2.y - this.p3.y) * (x - this.p3.x) + (this.p3.x - this.p2.x) * (y - this.p3.y)) / denom;
+                let l2 = ((this.p3.y - this.p1.y) * (x - this.p3.x) + (this.p1.x - this.p3.x) * (y - this.p3.y)) / denom;
+                let l3 = 1.0 - l1 - l2;
+                return l1 >= -1e-5 && l2 >= -1e-5 && l3 >= -1e-5;
+            }
+
+            interpolateHeading(x, y) {
+                let denom = (this.p2.y - this.p3.y) * (this.p1.x - this.p3.x) + (this.p3.x - this.p2.x) * (this.p1.y - this.p3.y);
+                let l1 = ((this.p2.y - this.p3.y) * (x - this.p3.x) + (this.p3.x - this.p2.x) * (y - this.p3.y)) / denom;
+                let l2 = ((this.p3.y - this.p1.y) * (x - this.p3.x) + (this.p1.x - this.p3.x) * (y - this.p3.y)) / denom;
+                let l3 = 1.0 - l1 - l2;
+                return l1 * this.p1.headingDeg + l2 * this.p2.headingDeg + l3 * this.p3.headingDeg;
+            }
+
+            interpolateRpm(x, y) {
+                let denom = (this.p2.y - this.p3.y) * (this.p1.x - this.p3.x) + (this.p3.x - this.p2.x) * (this.p1.y - this.p3.y);
+                let l1 = ((this.p2.y - this.p3.y) * (x - this.p3.x) + (this.p3.x - this.p2.x) * (y - this.p3.y)) / denom;
+                let l2 = ((this.p3.y - this.p1.y) * (x - this.p3.x) + (this.p1.x - this.p3.x) * (y - this.p3.y)) / denom;
+                let l3 = 1.0 - l1 - l2;
+                return l1 * this.p1.shootTargetRpm + l2 * this.p2.shootTargetRpm + l3 * this.p3.shootTargetRpm;
+            }
+        }
+
+        function createMeshTriangles(rawPoints) {
+            if (!rawPoints || rawPoints.length < 4) return [];
+            let pts = [...rawPoints].sort((a, b) => a.x - b.x);
+            let numCols = Math.floor(pts.length / 2);
+            let bottom = [];
+            let top = [];
+
+            for (let i = 0; i < numCols; i++) {
+                let p1 = pts[i * 2];
+                let p2 = pts[i * 2 + 1];
+                bottom[i] = (p1.y <= p2.y) ? p1 : p2;
+                top[i]    = (p1.y >  p2.y) ? p1 : p2;
+            }
+
+            let triangles = [];
+            for (let i = 0; i < numCols - 1; i++) {
+                triangles.push(new Triangle(bottom[i], top[i], bottom[i + 1]));
+                triangles.push(new Triangle(top[i], bottom[i + 1], top[i + 1]));
+            }
+            return triangles;
+        }
+
+        function updateMesh() {
+            area1Triangles = createMeshTriangles(currentConfig.area1 || []);
+            area2Triangles = createMeshTriangles(currentConfig.area2 || []);
+            draw();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Field Tile Grid (6x6 tiles, 24" each)
+            ctx.strokeStyle = '#282832';
+            ctx.lineWidth = 1;
+            const tileSize = canvas.width / 6;
+            for (let i = 0; i <= 6; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * tileSize, 0);
+                ctx.lineTo(i * tileSize, canvas.height);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, i * tileSize);
+                ctx.lineTo(canvas.width, i * tileSize);
+                ctx.stroke();
+            }
+
+            // Draw Field Axes Labels (90° CCW rotated)
+            ctx.fillStyle = '#606070';
+            ctx.font = '11px sans-serif';
+            ctx.fillText('+X (144")', 5, 15);
+            ctx.fillText('+Y (144")', 5, canvas.height - 8);
+            ctx.fillText('Origin (0,0)', canvas.width - 65, canvas.height - 8);
+
+            // Draw Target Reference Point (60, 60)
+            const refPos = fieldToCanvas(60, 60);
+            ctx.strokeStyle = '#ff5555';
+            ctx.fillStyle = 'rgba(255, 85, 85, 0.2)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(refPos.x, refPos.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ff5555';
+            ctx.beginPath();
+            ctx.arc(refPos.x, refPos.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '10px sans-serif';
+            ctx.fillText('Target (60, 60)', refPos.x + 14, refPos.y + 4);
+
+            // Draw Area 1 Triangles
+            ctx.fillStyle = 'rgba(0, 210, 255, 0.15)';
+            ctx.strokeStyle = '#00d2ff';
+            ctx.lineWidth = 1.5;
+            area1Triangles.forEach(t => drawTriangle(t));
+
+            // Draw Area 2 Triangles
+            ctx.fillStyle = 'rgba(255, 153, 0, 0.15)';
+            ctx.strokeStyle = '#ff9900';
+            ctx.lineWidth = 1.5;
+            area2Triangles.forEach(t => drawTriangle(t));
+
+            // Draw Area 1 Calibration Points & Vector Arrows
+            (currentConfig.area1 || []).forEach(p => drawPoint(p, '#00d2ff'));
+            // Draw Area 2 Calibration Points & Vector Arrows
+            (currentConfig.area2 || []).forEach(p => drawPoint(p, '#ff9900'));
+
+            // Check mouse cursor collision & interpolation
+            if (mousePos.x >= 0 && mousePos.y >= 0) {
+                let insideArea1 = false;
+                let insideArea2 = false;
+                let targetHeading = 0;
+                let targetRpm = 0;
+
+                for (let t of area1Triangles) {
+                    if (t.contains(mousePos.x, mousePos.y)) {
+                        insideArea1 = true;
+                        targetHeading = t.interpolateHeading(mousePos.x, mousePos.y);
+                        targetRpm = t.interpolateRpm(mousePos.x, mousePos.y);
+                        break;
+                    }
+                }
+                if (!insideArea1) {
+                    for (let t of area2Triangles) {
+                        if (t.contains(mousePos.x, mousePos.y)) {
+                            insideArea2 = true;
+                            targetHeading = t.interpolateHeading(mousePos.x, mousePos.y);
+                            targetRpm = t.interpolateRpm(mousePos.x, mousePos.y);
+                            break;
+                        }
+                    }
+                }
+
+                // Draw Cursor crosshair
+                const cPos = fieldToCanvas(mousePos.x, mousePos.y);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(cPos.x, cPos.y, 6, 0, Math.PI * 2);
+                ctx.stroke();
+
+                const statusCard = document.getElementById('statusCard');
+                if (insideArea1 || insideArea2) {
+                    // Draw Vector Arrow from Cursor using 2D Field Vector transform (cos(deg), sin(deg))
+                    drawVectorArrow(mousePos.x, mousePos.y, targetHeading, 18, insideArea1 ? '#00d2ff' : '#ff9900', 3);
+
+                    document.getElementById('statusText').innerText = insideArea1 ? 'INSIDE AREA 1' : 'INSIDE AREA 2';
+                    document.getElementById('statusText').style.color = insideArea1 ? '#00d2ff' : '#ff9900';
+                    document.getElementById('posText').innerText = `X: ${mousePos.x.toFixed(1)}", Y: ${mousePos.y.toFixed(1)}"`;
+                    document.getElementById('headingVal').innerText = `${targetHeading.toFixed(1)}°`;
+                    document.getElementById('rpmVal').innerText = `${Math.round(targetRpm)} RPM`;
+                    statusCard.className = `readout-card ${insideArea1 ? '' : 'area-2'}`;
+                } else {
+                    document.getElementById('statusText').innerText = 'OUTSIDE AUTO-AIM ZONE';
+                    document.getElementById('statusText').style.color = '#a0a0b0';
+                    document.getElementById('posText').innerText = `X: ${mousePos.x.toFixed(1)}", Y: ${mousePos.y.toFixed(1)}"`;
+                    document.getElementById('headingVal').innerText = `--°`;
+                    document.getElementById('rpmVal').innerText = `-- RPM`;
+                    statusCard.className = 'readout-card inactive';
+                }
+            }
+        }
+
+        function drawTriangle(t) {
+            const p1 = fieldToCanvas(t.p1.x, t.p1.y);
+            const p2 = fieldToCanvas(t.p2.x, t.p2.y);
+            const p3 = fieldToCanvas(t.p3.x, t.p3.y);
+
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function drawPoint(p, color) {
+            const cPos = fieldToCanvas(p.x, p.y);
+
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(cPos.x, cPos.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Vector Arrow using field polar vector math: (cos(deg), sin(deg))
+            drawVectorArrow(p.x, p.y, p.headingDeg, 14, '#ffffff', 2);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '10px monospace';
+            ctx.fillText(`${p.shootTargetRpm} RPM`, cPos.x + 8, cPos.y - 4);
+        }
+
+        /**
+         * Draws a directional vector arrow on the field starting at (fieldX, fieldY)
+         * pointing towards (fieldX + L*cos(heading), fieldY + L*sin(heading)).
+         */
+        function drawVectorArrow(fieldX, fieldY, headingDeg, lengthInches, color, lineWidth) {
+            const rad = (headingDeg * Math.PI) / 180.0;
+            const targetFieldX = fieldX + lengthInches * Math.cos(rad);
+            const targetFieldY = fieldY + lengthInches * Math.sin(rad);
+
+            const start = fieldToCanvas(fieldX, fieldY);
+            const end = fieldToCanvas(targetFieldX, targetFieldY);
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(start.x, start.y);
+            ctx.lineTo(end.x, end.y);
+            ctx.stroke();
+
+            // Draw Arrowhead
+            const angle = Math.atan2(end.y - start.y, end.x - start.x);
+            const headLen = 7;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(end.x, end.y);
+            ctx.lineTo(end.x - headLen * Math.cos(angle - Math.PI / 6), end.y - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(end.x - headLen * Math.cos(angle + Math.PI / 6), end.y - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            mousePos = canvasToField(px, py);
+            draw();
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            mousePos = { x: -1, y: -1 };
+            draw();
+        });
+
+        function applyJson() {
+            try {
+                const text = document.getElementById('jsonInput').value;
+                currentConfig = JSON.parse(text);
+                updateMesh();
+            } catch (err) {
+                alert('Invalid JSON syntax: ' + err.message);
+            }
+        }
+
+        function loadJsonFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('jsonInput').value = e.target.result;
+                applyJson();
+            };
+            reader.readAsText(file);
+        }
+
+        function resetDefault() {
+            currentConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+            document.getElementById('jsonInput').value = JSON.stringify(currentConfig, null, 2);
+            updateMesh();
+        }
+
+        document.getElementById('jsonInput').value = JSON.stringify(currentConfig, null, 2);
+        updateMesh();
+    </script>
+</body>
+</html>
