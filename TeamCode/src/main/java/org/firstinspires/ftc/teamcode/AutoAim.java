@@ -10,8 +10,6 @@ import java.io.FileReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 
 public class AutoAim {
@@ -23,6 +21,14 @@ public class AutoAim {
             this.y = y;
             this.headingDeg = headingDeg;
             this.shootTargetRpm = shootTargetRpm;
+        }
+    }
+
+    public static class Edge {
+        public Point3D p1, p2;
+        public Edge(Point3D p1, Point3D p2) {
+            this.p1 = p1;
+            this.p2 = p2;
         }
     }
 
@@ -57,6 +63,31 @@ public class AutoAim {
             double l2 = ((p3.y - p1.y) * (x - p3.x) + (p1.x - p3.x) * (y - p3.y)) / denom;
             double l3 = 1.0 - l1 - l2;
             return l1 * p1.shootTargetRpm + l2 * p2.shootTargetRpm + l3 * p3.shootTargetRpm;
+        }
+
+        public boolean circumcircleContains(Point3D p) {
+            double ax = p1.x, ay = p1.y;
+            double bx = p2.x, by = p2.y;
+            double cx = p3.x, cy = p3.y;
+
+            double d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+            if (Math.abs(d) < 1e-9) return false;
+
+            double aSq = ax * ax + ay * ay;
+            double bSq = bx * bx + by * by;
+            double cSq = cx * cx + cy * cy;
+
+            double ux = (aSq * (by - cy) + bSq * (cy - ay) + cSq * (ay - by)) / d;
+            double uy = (aSq * (cx - bx) + bSq * (ax - cx) + cSq * (bx - ax)) / d;
+
+            double rSq = (ax - ux) * (ax - ux) + (ay - uy) * (ay - uy);
+            double distSq = (p.x - ux) * (p.x - ux) + (p.y - uy) * (p.y - uy);
+
+            return distSq <= rSq + 1e-7;
+        }
+
+        public boolean hasEdge(Edge e) {
+            return (p1 == e.p1 || p2 == e.p1 || p3 == e.p1) && (p1 == e.p2 || p2 == e.p2 || p3 == e.p2);
         }
     }
 
@@ -132,33 +163,71 @@ public class AutoAim {
     }
 
     /**
-     * Programmatically generates mesh triangles from a set of calibration points.
-     * Sorts points into pairs along the X axis and builds non-overlapping triangles.
+     * Generates a 2D Delaunay Triangulation mesh from an arbitrary set of calibration points using Bowyer-Watson.
+     * Works for any number of points in any complex 2D layout.
      */
     private static Triangle[] createMeshTriangles(Point3D[] rawPoints) {
-        if (rawPoints == null || rawPoints.length < 4) return new Triangle[0];
+        if (rawPoints == null || rawPoints.length < 3) return new Triangle[0];
 
-        Point3D[] pts = rawPoints.clone();
-        Arrays.sort(pts, Comparator.comparingDouble(p -> p.x));
+        // Super-triangle enclosing all 2D field coordinates
+        Point3D s1 = new Point3D(-1000.0, -1000.0, 0, 0);
+        Point3D s2 = new Point3D(1000.0, -1000.0, 0, 0);
+        Point3D s3 = new Point3D(0.0, 1000.0, 0, 0);
 
-        int numCols = pts.length / 2;
-        Point3D[] bottom = new Point3D[numCols];
-        Point3D[] top = new Point3D[numCols];
+        List<Triangle> triangulation = new ArrayList<>();
+        triangulation.add(new Triangle(s1, s2, s3));
 
-        for (int i = 0; i < numCols; i++) {
-            Point3D p1 = pts[i * 2];
-            Point3D p2 = pts[i * 2 + 1];
-            bottom[i] = (p1.y <= p2.y) ? p1 : p2;
-            top[i]    = (p1.y >  p2.y) ? p1 : p2;
+        for (Point3D p : rawPoints) {
+            List<Triangle> badTriangles = new ArrayList<>();
+            for (Triangle t : triangulation) {
+                if (t.circumcircleContains(p)) {
+                    badTriangles.add(t);
+                }
+            }
+
+            List<Edge> polygon = new ArrayList<>();
+            for (Triangle t : badTriangles) {
+                Edge[] edges = new Edge[] {
+                    new Edge(t.p1, t.p2),
+                    new Edge(t.p2, t.p3),
+                    new Edge(t.p3, t.p1)
+                };
+                for (Edge e : edges) {
+                    boolean shared = false;
+                    for (Triangle other : badTriangles) {
+                        if (other == t) continue;
+                        if (other.hasEdge(e)) {
+                            shared = true;
+                            break;
+                        }
+                    }
+                    if (!shared) {
+                        polygon.add(e);
+                    }
+                }
+            }
+
+            for (Triangle t : badTriangles) {
+                triangulation.remove(t);
+            }
+
+            for (Edge e : polygon) {
+                triangulation.add(new Triangle(e.p1, e.p2, p));
+            }
         }
 
-        List<Triangle> list = new ArrayList<>();
-        for (int i = 0; i < numCols - 1; i++) {
-            list.add(new Triangle(bottom[i], top[i], bottom[i + 1]));
-            list.add(new Triangle(top[i], bottom[i + 1], top[i + 1]));
+        // Filter out triangles sharing vertices with the Super-triangle
+        List<Triangle> result = new ArrayList<>();
+        for (Triangle t : triangulation) {
+            if (t.p1 == s1 || t.p1 == s2 || t.p1 == s3 ||
+                t.p2 == s1 || t.p2 == s2 || t.p2 == s3 ||
+                t.p3 == s1 || t.p3 == s2 || t.p3 == s3) {
+                continue;
+            }
+            result.add(t);
         }
 
-        return list.toArray(new Triangle[0]);
+        return result.toArray(new Triangle[0]);
     }
 
     /**

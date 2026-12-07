@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Auto Aim Field Visualizer (Padded 90° CCW View)</title>
+    <title>Auto Aim Field Visualizer (2D Delaunay Mesh)</title>
     <style>
         :root {
             --bg-color: #1a1a1e;
@@ -179,7 +179,7 @@
 <body>
 
     <h1>Auto Aim Field Visualizer</h1>
-    <p class="subtitle">FTC Field 144" x 144" (Padded 90° CCW View: +X Up, +Y Left)</p>
+    <p class="subtitle">FTC Field 144" x 144" (2D Delaunay Triangulation View)</p>
 
     <div class="main-container">
         <div class="canvas-container">
@@ -301,6 +301,13 @@
             return { x: x, y: y };
         }
 
+        class Edge {
+            constructor(p1, p2) {
+                this.p1 = p1;
+                this.p2 = p2;
+            }
+        }
+
         class Triangle {
             constructor(p1, p2, p3) {
                 this.p1 = p1;
@@ -332,28 +339,88 @@
                 let l3 = 1.0 - l1 - l2;
                 return l1 * this.p1.shootTargetRpm + l2 * this.p2.shootTargetRpm + l3 * this.p3.shootTargetRpm;
             }
+
+            circumcircleContains(p) {
+                let ax = this.p1.x, ay = this.p1.y;
+                let bx = this.p2.x, by = this.p2.y;
+                let cx = this.p3.x, cy = this.p3.y;
+
+                let d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+                if (Math.abs(d) < 1e-9) return false;
+
+                let aSq = ax * ax + ay * ay;
+                let bSq = bx * bx + by * by;
+                let cSq = cx * cx + cy * cy;
+
+                let ux = (aSq * (by - cy) + bSq * (cy - ay) + cSq * (ay - by)) / d;
+                let uy = (aSq * (cx - bx) + bSq * (ax - cx) + cSq * (bx - ax)) / d;
+
+                let rSq = (ax - ux) * (ax - ux) + (ay - uy) * (ay - uy);
+                let distSq = (p.x - ux) * (p.x - ux) + (p.y - uy) * (p.y - uy);
+
+                return distSq <= rSq + 1e-7;
+            }
+
+            hasEdge(e) {
+                return (this.p1 === e.p1 || this.p2 === e.p1 || this.p3 === e.p1) &&
+                       (this.p1 === e.p2 || this.p2 === e.p2 || this.p3 === e.p2);
+            }
         }
 
+        /**
+         * Bowyer-Watson Delaunay Triangulation Algorithm
+         */
         function createMeshTriangles(rawPoints) {
-            if (!rawPoints || rawPoints.length < 4) return [];
-            let pts = [...rawPoints].sort((a, b) => a.x - b.x);
-            let numCols = Math.floor(pts.length / 2);
-            let bottom = [];
-            let top = [];
+            if (!rawPoints || rawPoints.length < 3) return [];
 
-            for (let i = 0; i < numCols; i++) {
-                let p1 = pts[i * 2];
-                let p2 = pts[i * 2 + 1];
-                bottom[i] = (p1.y <= p2.y) ? p1 : p2;
-                top[i]    = (p1.y >  p2.y) ? p1 : p2;
+            let s1 = { x: -1000.0, y: -1000.0, headingDeg: 0, shootTargetRpm: 0 };
+            let s2 = { x: 1000.0, y: -1000.0, headingDeg: 0, shootTargetRpm: 0 };
+            let s3 = { x: 0.0, y: 1000.0, headingDeg: 0, shootTargetRpm: 0 };
+
+            let triangulation = [new Triangle(s1, s2, s3)];
+
+            for (let p of rawPoints) {
+                let badTriangles = [];
+                for (let t of triangulation) {
+                    if (t.circumcircleContains(p)) {
+                        badTriangles.push(t);
+                    }
+                }
+
+                let polygon = [];
+                for (let t of badTriangles) {
+                    let edges = [
+                        new Edge(t.p1, t.p2),
+                        new Edge(t.p2, t.p3),
+                        new Edge(t.p3, t.p1)
+                    ];
+                    for (let e of edges) {
+                        let shared = false;
+                        for (let other of badTriangles) {
+                            if (other === t) continue;
+                            if (other.hasEdge(e)) {
+                                shared = true;
+                                break;
+                            }
+                        }
+                        if (!shared) {
+                            polygon.push(e);
+                        }
+                    }
+                }
+
+                triangulation = triangulation.filter(t => !badTriangles.includes(t));
+
+                for (let e of polygon) {
+                    triangulation.push(new Triangle(e.p1, e.p2, p));
+                }
             }
 
-            let triangles = [];
-            for (let i = 0; i < numCols - 1; i++) {
-                triangles.push(new Triangle(bottom[i], top[i], bottom[i + 1]));
-                triangles.push(new Triangle(top[i], bottom[i + 1], top[i + 1]));
-            }
-            return triangles;
+            return triangulation.filter(t =>
+                t.p1 !== s1 && t.p1 !== s2 && t.p1 !== s3 &&
+                t.p2 !== s1 && t.p2 !== s2 && t.p2 !== s3 &&
+                t.p3 !== s1 && t.p3 !== s2 && t.p3 !== s3
+            );
         }
 
         function updateMesh() {
