@@ -60,27 +60,10 @@ public class AutoAim {
         }
     }
 
-    // Default Fallback Calibration Points
-    private static Point3D[] area1Points = new Point3D[] {
-        new Point3D(3.39, 1.89, 39.29, 4550.0),
-        new Point3D(16.50, 27.36, 24.84, 4350.0),
-        new Point3D(51.65, -3.74, 90.00, 4350.0),
-        new Point3D(54.61, 12.44, 84.80, 4250.0),
-        new Point3D(101.38, -1.85, 137.90, 4550.0),
-        new Point3D(96.02, 13.07, 140.81, 4350.0)
-    };
-
-    private static Point3D[] area2Points = new Point3D[] {
-        new Point3D(7.01, 126.14, 317.21, 4650.0),
-        new Point3D(57.20, 128.78, 268.96, 4350.0),
-        new Point3D(56.46, 110.98, 267.05, 4250.0),
-        new Point3D(13.15, 107.95, 326.78, 4350.0),
-        new Point3D(105.16, 123.31, 222.72, 4650.0),
-        new Point3D(95.24, 107.01, 213.33, 4450.0)
-    };
-
-    private static Triangle[] area1Triangles = createMeshTriangles(area1Points);
-    private static Triangle[] area2Triangles = createMeshTriangles(area2Points);
+    private static Point3D[] area1Points = new Point3D[0];
+    private static Point3D[] area2Points = new Point3D[0];
+    private static Triangle[] area1Triangles = new Triangle[0];
+    private static Triangle[] area2Triangles = new Triangle[0];
     private static boolean loadedFromJson = false;
 
     private static final String EXTERNAL_CONFIG_PATH = "/sdcard/FIRST/auto_aim_config.json";
