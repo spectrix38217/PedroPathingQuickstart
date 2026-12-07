@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Auto Aim Field Visualizer (90° CCW Rotated)</title>
+    <title>Auto Aim Field Visualizer (Padded 90° CCW View)</title>
     <style>
         :root {
             --bg-color: #1a1a1e;
@@ -178,11 +178,11 @@
 <body>
 
     <h1>Auto Aim Field Visualizer</h1>
-    <p class="subtitle">FTC Field 144" x 144" (90° CCW Rotated View: +X Up, +Y Left)</p>
+    <p class="subtitle">FTC Field 144" x 144" (Padded 90° CCW View: +X Up, +Y Left)</p>
 
     <div class="main-container">
         <div class="canvas-container">
-            <canvas id="fieldCanvas" width="600" height="600"></canvas>
+            <canvas id="fieldCanvas" width="650" height="650"></canvas>
             <div class="legend">
                 <div class="legend-item">
                     <div class="legend-color" style="background: rgba(0, 210, 255, 0.4); border: 1px solid #00d2ff;"></div>
@@ -194,11 +194,11 @@
                 </div>
                 <div class="legend-item">
                     <div class="legend-color" style="background: #ffffff; border-radius: 50%;"></div>
-                    <span>Heading Vector Arrow</span>
+                    <span>Heading Vector</span>
                 </div>
                 <div class="legend-item">
                     <div class="legend-color" style="background: #ff5555; border-radius: 50%;"></div>
-                    <span>Center Reference (60, 60)</span>
+                    <span>Target (60, 60)</span>
                 </div>
             </div>
         </div>
@@ -262,24 +262,41 @@
 
         const canvas = document.getElementById('fieldCanvas');
         const ctx = canvas.getContext('2d');
-        const FIELD_SIZE = 144; // 144 inches FTC field
 
-        let mousePos = { x: -1, y: -1 };
+        // Dynamic Padded Bounding Box Parameters
+        let minX = -15, maxX = 155;
+        let minY = -15, maxY = 155;
+
+        let mousePos = { x: -999, y: -999 };
+
+        function updateBounds() {
+            let allPts = [...(currentConfig.area1 || []), ...(currentConfig.area2 || [])];
+            let rawMinX = Math.min(0, ...allPts.map(p => p.x));
+            let rawMaxX = Math.max(144, ...allPts.map(p => p.x));
+            let rawMinY = Math.min(0, ...allPts.map(p => p.y));
+            let rawMaxY = Math.max(144, ...allPts.map(p => p.y));
+
+            const padding = 15; // 15 inches margin on all sides
+            minX = rawMinX - padding;
+            maxX = rawMaxX + padding;
+            minY = rawMinY - padding;
+            maxY = rawMaxY + padding;
+        }
 
         /**
-         * 90° CCW Rotated Field Coordinate Mapping:
-         * - Field +X (0 to 144) maps UP on canvas (Canvas Y: bottom -> top)
-         * - Field +Y (0 to 144) maps LEFT on canvas (Canvas X: right -> left)
+         * Padded 90° CCW Rotated Field Coordinate Mapping:
+         * - Field +X (minX to maxX) maps UP on canvas (Canvas Y: bottom -> top)
+         * - Field +Y (minY to maxY) maps LEFT on canvas (Canvas X: right -> left)
          */
         function fieldToCanvas(x, y) {
-            const px = canvas.width - ((y / FIELD_SIZE) * canvas.width);
-            const py = canvas.height - ((x / FIELD_SIZE) * canvas.height);
+            const px = canvas.width - (((y - minY) / (maxY - minY)) * canvas.width);
+            const py = canvas.height - (((x - minX) / (maxX - minX)) * canvas.height);
             return { x: px, y: py };
         }
 
         function canvasToField(px, py) {
-            const y = (1.0 - (px / canvas.width)) * FIELD_SIZE;
-            const x = (1.0 - (py / canvas.height)) * FIELD_SIZE;
+            const y = minY + (1.0 - (px / canvas.width)) * (maxY - minY);
+            const x = minX + (1.0 - (py / canvas.height)) * (maxX - minX);
             return { x: x, y: y };
         }
 
@@ -339,6 +356,7 @@
         }
 
         function updateMesh() {
+            updateBounds();
             area1Triangles = createMeshTriangles(currentConfig.area1 || []);
             area2Triangles = createMeshTriangles(currentConfig.area2 || []);
             draw();
@@ -347,28 +365,57 @@
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Draw Field Tile Grid (6x6 tiles, 24" each)
-            ctx.strokeStyle = '#282832';
+            // Draw Padded Outer Region Fill
+            ctx.fillStyle = '#0e0e12';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Official 144" x 144" FTC Field Bounds
+            const fieldBL = fieldToCanvas(0, 0);
+            const fieldTR = fieldToCanvas(144, 144);
+            const fieldWidth = Math.abs(fieldBL.x - fieldTR.x);
+            const fieldHeight = Math.abs(fieldBL.y - fieldTR.y);
+
+            ctx.fillStyle = '#141419';
+            ctx.fillRect(fieldTR.x, fieldTR.y, fieldWidth, fieldHeight);
+
+            ctx.strokeStyle = '#444455';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(fieldTR.x, fieldTR.y, fieldWidth, fieldHeight);
+
+            // Draw Field Tile Grid (6x6 tiles, 24" each from 0 to 144)
+            ctx.strokeStyle = '#22222e';
             ctx.lineWidth = 1;
-            const tileSize = canvas.width / 6;
             for (let i = 0; i <= 6; i++) {
+                const val = i * 24;
+
+                // Vertical tile grid lines (Y = val)
+                const lineYStart = fieldToCanvas(0, val);
+                const lineYEnd = fieldToCanvas(144, val);
                 ctx.beginPath();
-                ctx.moveTo(i * tileSize, 0);
-                ctx.lineTo(i * tileSize, canvas.height);
+                ctx.moveTo(lineYStart.x, lineYStart.y);
+                ctx.lineTo(lineYEnd.x, lineYEnd.y);
                 ctx.stroke();
 
+                // Horizontal tile grid lines (X = val)
+                const lineXStart = fieldToCanvas(val, 0);
+                const lineXEnd = fieldToCanvas(val, 144);
                 ctx.beginPath();
-                ctx.moveTo(0, i * tileSize);
-                ctx.lineTo(canvas.width, i * tileSize);
+                ctx.moveTo(lineXStart.x, lineXStart.y);
+                ctx.lineTo(lineXEnd.x, lineXEnd.y);
                 ctx.stroke();
             }
 
-            // Draw Field Axes Labels (90° CCW rotated)
-            ctx.fillStyle = '#606070';
+            // Draw Field Axis Origin & Orientation Labels
+            ctx.fillStyle = '#808095';
             ctx.font = '11px sans-serif';
-            ctx.fillText('+X (144")', 5, 15);
-            ctx.fillText('+Y (144")', 5, canvas.height - 8);
-            ctx.fillText('Origin (0,0)', canvas.width - 65, canvas.height - 8);
+            const originPx = fieldToCanvas(0, 0);
+            ctx.fillText('Origin (0,0)', originPx.x - 65, originPx.y + 16);
+
+            const xMaxPx = fieldToCanvas(144, 0);
+            ctx.fillText('+X (144")', xMaxPx.x - 55, xMaxPx.y - 8);
+
+            const yMaxPx = fieldToCanvas(0, 144);
+            ctx.fillText('+Y (144")', yMaxPx.x + 8, yMaxPx.y + 16);
 
             // Draw Target Reference Point (60, 60)
             const refPos = fieldToCanvas(60, 60);
@@ -387,13 +434,13 @@
             ctx.fillText('Target (60, 60)', refPos.x + 14, refPos.y + 4);
 
             // Draw Area 1 Triangles
-            ctx.fillStyle = 'rgba(0, 210, 255, 0.15)';
+            ctx.fillStyle = 'rgba(0, 210, 255, 0.18)';
             ctx.strokeStyle = '#00d2ff';
             ctx.lineWidth = 1.5;
             area1Triangles.forEach(t => drawTriangle(t));
 
             // Draw Area 2 Triangles
-            ctx.fillStyle = 'rgba(255, 153, 0, 0.15)';
+            ctx.fillStyle = 'rgba(255, 153, 0, 0.18)';
             ctx.strokeStyle = '#ff9900';
             ctx.lineWidth = 1.5;
             area2Triangles.forEach(t => drawTriangle(t));
@@ -404,7 +451,7 @@
             (currentConfig.area2 || []).forEach(p => drawPoint(p, '#ff9900'));
 
             // Check mouse cursor collision & interpolation
-            if (mousePos.x >= 0 && mousePos.y >= 0) {
+            if (mousePos.x > -900 && mousePos.y > -900) {
                 let insideArea1 = false;
                 let insideArea2 = false;
                 let targetHeading = 0;
@@ -529,7 +576,7 @@
         });
 
         canvas.addEventListener('mouseleave', () => {
-            mousePos = { x: -1, y: -1 };
+            mousePos = { x: -999, y: -999 };
             draw();
         });
 
