@@ -87,9 +87,9 @@ public class SpectrixAutoPositionA extends LinearOpMode {
         // --- Action 5: Drive to intake at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake, "5/9: Driving to intake (11.3, -7.64) at 0.4x speed", 1.0);
 
-        // --- Action 6: Stay still for 5 seconds ---
+        // --- Action 6: Stay still for 1.5 seconds ---
         follower.hold(intakePose);
-        waitSeconds(5.0, "6/9: Intaking for 5 seconds");
+        waitSeconds(1.5, "6/9: Intaking for 1.5 seconds");
         ballMechanism.idle(); // Turn intake off
 
         // --- Action 7: Drive back to intermediate1 and raise bar ---

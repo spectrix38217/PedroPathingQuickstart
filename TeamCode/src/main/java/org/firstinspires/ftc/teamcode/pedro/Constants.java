@@ -64,11 +64,11 @@ public class Constants {
 
 public static ForesightConfig foresightConfig = new ForesightConfig(
         c -> {
-            // Lowered proportional gains by ~30% and added small D-gains to stop oscillation/shaking
-            Controller primaryTranslationalForward = Controller.pid(0.15, 0.0, 0.015);
-            Controller secondaryTranslationalForward = Controller.pid(0.05, 0.0, 0.005);
-            Controller primaryTranslationalLateral = Controller.pid(0.18, 0.0, 0.018);
-            Controller secondaryTranslationalLateral = Controller.pid(0.07, 0.0, 0.007);
+            // Significantly lowered proportional and derivative gains to prevent shaking/oscillation while holding position
+            Controller primaryTranslationalForward = Controller.pid(0.09, 0.0, 0.008);
+            Controller secondaryTranslationalForward = Controller.pid(0.03, 0.0, 0.003);
+            Controller primaryTranslationalLateral = Controller.pid(0.10, 0.0, 0.010);
+            Controller secondaryTranslationalLateral = Controller.pid(0.04, 0.0, 0.004);
 
             c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
             c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
@@ -76,7 +76,8 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
             c.coast.set(Controller.proportionalFeedforward(0.00986822958870424));
             c.brake.set(Controller.proportionalFeedforward(0.008387995150398604));
 
-            c.headingFeedback.set(Controller.pid(2.5, 0.0, 0.1));
+            // Lowered heading feedback P to prevent rotational jitter
+            c.headingFeedback.set(Controller.pid(1.5, 0.0, 0.08));
             c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06101420673066478, 0.005836027332170973));
 
             c.linearBrakeCoefficients.set(Matrix.diag(0.09312318256846111, 0.053350517226596235));

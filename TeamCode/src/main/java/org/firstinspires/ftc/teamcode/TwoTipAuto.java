@@ -23,13 +23,14 @@ import java.util.Locale;
  * 4. Drive to intermediate position (21.69, 43.26) facing 180°.
  * 5. Wait 0.5s as bar lowers and intake turns ON.
  * 6. Drive to intake position (11.22, 43.26) facing 179.39° at 0.4x speed.
- * 7. Wait 3.5s, then turn intake OFF.
+ * 7. Wait 1.5s, then turn intake OFF.
  * 8. Drive back to intermediate position (21.69, 43.26) facing 180° and raise bar.
  * 9. Drive to shooting position 2 (57.36, 120.94) facing 268.35° through waypoint (25, 97.91) facing 270°.
  * 10. Shoot for 3.5 seconds.
  * 11. Stay in place, turn to heading 90°, hold 0.5s, lower bar, and turn intake ON.
  * 12. Drive to intake position 2 (44.96, 121.93) facing 87.3° at 0.4x speed.
- * 13. Hold for 3.5 seconds.
+ * 13. Hold for 1.5 seconds, then turn intake OFF.
+ * 13.5 Drive back to (57.36, 115) facing 90° to raise the bar.
  * 14. Drive back to shooting position 2 (57.36, 120.94) facing 268.35°.
  * 15. Shoot for 3.5 seconds.
  * 16. Drive to handoff position (6.7, 89.81) facing 0°, wait 1.0s after stopping, and hand off pose.
@@ -80,8 +81,12 @@ public class TwoTipAuto extends LinearOpMode {
         Path pathIntake2 = line(turnPose, intakePose2).linear(Math.toRadians(90), Math.toRadians(87.3))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
+        // Path 6.5: Drive back to raise bar position: (57.36, 115) @ 90°
+        Pose barRaisePose2 = new Pose(57.36, 115, Math.toRadians(90));
+        Path pathRaiseBar2 = line(intakePose2, barRaisePose2).linear(Math.toRadians(87.3), Math.toRadians(90));
+
         // Path 7: Drive back to shoot position 2: (57.36, 120.94) @ 268.35°
-        Path pathBackToShoot2 = line(intakePose2, shootPose2).linear(Math.toRadians(87.3), Math.toRadians(268.35));
+        Path pathBackToShoot2 = line(barRaisePose2, shootPose2).linear(Math.toRadians(90), Math.toRadians(268.35));
 
         // Path 8: Drive to handoff position: (6.7, 89.81) @ 0°
         Pose handoffPose = new Pose(6.7, 89.81, Math.toRadians(0));
@@ -114,9 +119,9 @@ public class TwoTipAuto extends LinearOpMode {
         // --- Action 5: Drive to intake position 1 (11.22, 43.26) @ 179.39° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake1, "5/16: Driving to Intake 1 (11.22, 43.26) at 0.4x speed", 1.0);
 
-        // --- Action 6: Wait for 3.5 seconds, then turn intake OFF ---
+        // --- Action 6: Wait for 1.5 seconds, then turn intake OFF ---
         follower.hold(intakePose1);
-        waitSeconds(3.5, "6/16: Intaking for 3.5 seconds");
+        waitSeconds(1.5, "6/17: Intaking for 1.5 seconds");
         ballMechanism.idle();
 
         // --- Action 7: Drive back to intermediate position 1 (21.69, 43.26) and raise bar ---
@@ -138,25 +143,32 @@ public class TwoTipAuto extends LinearOpMode {
         waitSeconds(0.5, "10/16: Turning to 90°, lowering bar & starting intake");
 
         // --- Action 11: Drive to intake position 2 (44.96, 121.93) @ 87.3° at 0.4x speed (with 1.0s timeout if blocked) ---
-        followPathWithTimeout(pathIntake2, "11/16: Driving to Intake 2 (44.96, 121.93) at 0.4x speed", 1.0);
+        followPathWithTimeout(pathIntake2, "11/17: Driving to Intake 2 (44.96, 121.93) at 0.4x speed", 1.0);
 
-        // --- Action 12: Hold for 3.5 seconds ---
+        // --- Action 12: Hold for 1.5 seconds, then turn intake off ---
         follower.hold(intakePose2);
-        waitSeconds(3.5, "12/16: Intaking for 3.5 seconds");
+        waitSeconds(1.5, "12/17: Intaking for 1.5 seconds");
+        ballMechanism.idle();
+        
+        // --- Action 13: Drive back to (57.36, 115) @ 90° to raise the bar ---
+        followPath(pathRaiseBar2, "13/17: Driving to (57.36, 115) to raise bar");
+        follower.hold(barRaisePose2);
+        ballMechanism.barUp();
+        waitSeconds(0.5, "13.5/17: Raising bar");
 
-        // --- Action 13: Drive back to shoot position 2 (57.36, 120.94) @ 268.35° ---
-        followPath(pathBackToShoot2, "13/16: Returning to Shoot Position 2 (57.36, 120.94)");
+        // --- Action 14: Drive back to shoot position 2 (57.36, 120.94) @ 268.35° ---
+        followPath(pathBackToShoot2, "14/17: Returning to Shoot Position 2 (57.36, 120.94)");
 
-        // --- Action 14: Shoot for 3.5 seconds ---
+        // --- Action 15: Shoot for 3.5 seconds ---
         follower.hold(shootPose2);
-        shootBalls(3.5, "14/16: Shooting for 3.5 seconds");
+        shootBalls(3.5, "15/17: Shooting for 3.5 seconds");
 
-        // --- Action 15: Drive to handoff position (6.7, 89.81) @ 0° ---
-        followPath(pathHandoff, "15/16: Driving to Handoff Position (6.7, 89.81)");
+        // --- Action 16: Drive to handoff position (6.7, 89.81) @ 0° ---
+        followPath(pathHandoff, "16/17: Driving to Handoff Position (6.7, 89.81)");
 
-        // --- Action 16: Complete stop, wait 1.0s, and hand off pose ---
+        // --- Action 17: Complete stop, wait 1.0s, and hand off pose ---
         follower.hold(handoffPose);
-        waitSeconds(1.0, "16/16: Complete stop at handoff position");
+        waitSeconds(1.0, "17/17: Complete stop at handoff position");
 
         follower.stop();
         ballMechanism.idle();

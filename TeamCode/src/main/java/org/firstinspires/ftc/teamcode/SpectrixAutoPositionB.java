@@ -21,7 +21,7 @@ import java.util.Locale;
  * 3. Drive to (27.64, -15.28) facing 180° heading.
  * 4. Hold still for 1 second; during that lower the bar and turn on the intake.
  * 5. Drive to (10.87, -15.67) facing 180° heading at 0.4x speed.
- * 6. Hold for 4 seconds, then turn off the intake.
+ * 6. Hold for 1.5 seconds, then turn off the intake.
  * 7. Drive back to (27.64, -15.28) facing 180° heading.
  * 8. Raise bar.
  * 9. Drive to (7.13, 34.09) facing 0° heading.
@@ -92,9 +92,9 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         // --- Action 5: Drive to (10.87, -15.67) @ 180° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake, "5/10: Driving to intake (10.87, -15.67) at 0.4x speed", 1.0);
 
-        // --- Action 6: Hold for 4 seconds, then turn off the intake ---
+        // --- Action 6: Hold for 1.5 seconds, then turn off the intake. ---
         follower.hold(intakePose);
-        waitSeconds(4.0, "6/10: Intaking for 4 seconds");
+        waitSeconds(1.5, "6/10: Intaking for 1.5 seconds");
         ballMechanism.idle(); // Turn off intake
 
         // --- Action 7: Drive back to (27.64, -15.28) @ 180° ---

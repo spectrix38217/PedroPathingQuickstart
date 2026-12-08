@@ -23,7 +23,7 @@ import java.util.Locale;
  * 5. Drive to intermediate position (42.44, 112.00) facing 90° heading.
  * 6. Stop for 1 second as the bar lowers and the intake turns on.
  * 7. Drive to intake position (43.19, 118.5) facing 90° heading at 0.4x speed.
- * 8. Stop for 3 seconds, then turn off intake.
+ * 8. Stop for 1.5 seconds, then turn off intake.
  * 9. Drive backwards 8 inches to (43.19, 110.50) facing 90° heading.
  * 10. Raise bar.
  * 11. Drive back to shooting position (42.40, 118.30) facing 285.26° heading.
@@ -101,9 +101,9 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         // --- Action 5: Drive to intake (43.19, 118.5) @ 90° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake, "6/14: Driving to intake (43.19, 118.5) at 0.4x speed", 1.0);
 
-        // --- Action 6: Stop for 3 seconds, then turn off intake ---
+        // --- Action 6: Stop for 1.5 seconds, then turn off intake ---
         follower.hold(intakePose);
-        waitSeconds(3.0, "7/14: Intaking for 3 seconds");
+        waitSeconds(1.5, "7/14: Intaking for 1.5 seconds");
         ballMechanism.idle(); // Turn off intake
 
         // --- Action 7: Drive backwards 8 inches to (43.19, 110.50) @ 90° before raising bar ---
