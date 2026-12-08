@@ -22,7 +22,7 @@ import java.util.Locale;
  * 4. Shoot for 4 seconds.
  * 5. Drive to intermediate position (42.44, 112.00) facing 90° heading.
  * 6. Stop for 1 second as the bar lowers and the intake turns on.
- * 7. Drive to intake position (43.19, 118.5) facing 90° heading at 0.25 speed.
+ * 7. Drive to intake position (43.19, 118.5) facing 90° heading at 0.4x speed.
  * 8. Stop for 3 seconds, then turn off intake.
  * 9. Drive backwards 8 inches to (43.19, 110.50) facing 90° heading.
  * 10. Raise bar.
@@ -55,10 +55,10 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         Pose intermediatePose = new Pose(42.44, 112.00, Math.toRadians(90));
         Path pathIntermediate = line(shootPose, intermediatePose).linear(Math.toRadians(285.26), Math.toRadians(90));
 
-        // Path 3: Drive to intake position: X: 43.19 in, Y: 118.5 in, Heading: 90° at 0.25 speed
+        // Path 3: Drive to intake position: X: 43.19 in, Y: 118.5 in, Heading: 90° at 0.4x speed
         Pose intakePose = new Pose(43.19, 118.5, Math.toRadians(90));
         Path pathIntake = line(intermediatePose, intakePose).linear(Math.toRadians(90), Math.toRadians(90))
-                .with(Constants.foresightConfig.maxPathSpeed.at(0.25));
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
         // Path 4: Drive backwards 8 inches to X: 43.19 in, Y: 110.50 in, Heading: 90°
         Pose backwardPose = new Pose(43.19, 110.50, Math.toRadians(90));
@@ -98,8 +98,8 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         ballMechanism.startIntake();
         waitSeconds(1.0, "5/14: Lowering bar & starting intake");
 
-        // --- Action 5: Drive to intake (43.19, 118.5) @ 90° at 0.25 speed ---
-        followPath(pathIntake, "6/14: Driving to intake (43.19, 118.5) at 0.25 speed");
+        // --- Action 5: Drive to intake (43.19, 118.5) @ 90° at 0.4x speed (with 1.0s timeout if blocked) ---
+        followPathWithTimeout(pathIntake, "6/14: Driving to intake (43.19, 118.5) at 0.4x speed", 1.0);
 
         // --- Action 6: Stop for 3 seconds, then turn off intake ---
         follower.hold(intakePose);
@@ -153,6 +153,38 @@ public class SpectrixAutoPositionC extends LinearOpMode {
             ballMechanism.update();
 
             Pose pose = follower.pose();
+            telemetry.addData("Step", stepName);
+            telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
+            telemetry.addData("Velocity", follower.velocity());
+            telemetry.update();
+        }
+    }
+
+    /**
+     * Helper function to follow a path to completion or timeout when the robot gets stuck.
+     */
+    private void followPathWithTimeout(Path path, String stepName, double timeoutIfStuckSeconds) {
+        follower.follow(path);
+        ElapsedTime timer = new ElapsedTime();
+        Pose lastPose = follower.pose();
+        double lastMovedTime = timer.seconds();
+        
+        while (opModeIsActive() && follower.isBusy()) {
+            follower.update();
+            ballMechanism.update();
+
+            Pose pose = follower.pose();
+            
+            // Check if we've moved significantly (>0.5 inches)
+            if (Math.hypot(pose.x() - lastPose.x(), pose.y() - lastPose.y()) > 0.5) {
+                lastPose = pose;
+                lastMovedTime = timer.seconds();
+            } else if (timer.seconds() - lastMovedTime > timeoutIfStuckSeconds) {
+                telemetry.addLine("ROBOT STUCK: Breaking path early.");
+                follower.stop(); // stop moving and exit early
+                break;
+            }
+
             telemetry.addData("Step", stepName);
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
             telemetry.addData("Velocity", follower.velocity());

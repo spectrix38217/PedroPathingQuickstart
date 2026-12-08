@@ -45,7 +45,7 @@ public class TwoTipAuto extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4100); // Standard shooting RPM
+        ballMechanism.setTargetShootRpm(4200); // Standard shooting RPM
 
         // Start pose: (48.66, 2.91) @ 90°
         Pose startPose = new Pose(48.66, 2.91, Math.toRadians(90));
@@ -111,8 +111,8 @@ public class TwoTipAuto extends LinearOpMode {
         ballMechanism.startIntake();
         waitSeconds(0.5, "4/16: Lowering bar & starting intake");
 
-        // --- Action 5: Drive to intake position 1 (11.22, 43.26) @ 179.39° at 0.4x speed ---
-        followPath(pathIntake1, "5/16: Driving to Intake 1 (11.22, 43.26) at 0.4x speed");
+        // --- Action 5: Drive to intake position 1 (11.22, 43.26) @ 179.39° at 0.4x speed (with 1.0s timeout if blocked) ---
+        followPathWithTimeout(pathIntake1, "5/16: Driving to Intake 1 (11.22, 43.26) at 0.4x speed", 1.0);
 
         // --- Action 6: Wait for 3.5 seconds, then turn intake OFF ---
         follower.hold(intakePose1);
@@ -137,8 +137,8 @@ public class TwoTipAuto extends LinearOpMode {
         ballMechanism.startIntake();
         waitSeconds(0.5, "10/16: Turning to 90°, lowering bar & starting intake");
 
-        // --- Action 11: Drive to intake position 2 (44.96, 121.93) @ 87.3° at 0.4x speed ---
-        followPath(pathIntake2, "11/16: Driving to Intake 2 (44.96, 121.93) at 0.4x speed");
+        // --- Action 11: Drive to intake position 2 (44.96, 121.93) @ 87.3° at 0.4x speed (with 1.0s timeout if blocked) ---
+        followPathWithTimeout(pathIntake2, "11/16: Driving to Intake 2 (44.96, 121.93) at 0.4x speed", 1.0);
 
         // --- Action 12: Hold for 3.5 seconds ---
         follower.hold(intakePose2);
@@ -184,6 +184,38 @@ public class TwoTipAuto extends LinearOpMode {
             ballMechanism.update();
 
             Pose pose = follower.pose();
+            telemetry.addData("Step", stepName);
+            telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
+            telemetry.addData("Velocity", follower.velocity());
+            telemetry.update();
+        }
+    }
+
+    /**
+     * Helper function to follow a path to completion or timeout when the robot gets stuck.
+     */
+    private void followPathWithTimeout(Path path, String stepName, double timeoutIfStuckSeconds) {
+        follower.follow(path);
+        ElapsedTime timer = new ElapsedTime();
+        Pose lastPose = follower.pose();
+        double lastMovedTime = timer.seconds();
+        
+        while (opModeIsActive() && follower.isBusy()) {
+            follower.update();
+            ballMechanism.update();
+
+            Pose pose = follower.pose();
+            
+            // Check if we've moved significantly (>0.5 inches)
+            if (Math.hypot(pose.x() - lastPose.x(), pose.y() - lastPose.y()) > 0.5) {
+                lastPose = pose;
+                lastMovedTime = timer.seconds();
+            } else if (timer.seconds() - lastMovedTime > timeoutIfStuckSeconds) {
+                telemetry.addLine("ROBOT STUCK: Breaking path early.");
+                follower.stop(); // stop moving and exit early
+                break;
+            }
+
             telemetry.addData("Step", stepName);
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
             telemetry.addData("Velocity", follower.velocity());

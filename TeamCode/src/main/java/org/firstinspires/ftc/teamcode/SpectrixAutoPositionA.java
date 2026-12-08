@@ -46,10 +46,10 @@ public class SpectrixAutoPositionA extends LinearOpMode {
         Pose intermediate1 = new Pose(19.53, 40.55, Math.toRadians(180));
         Path pathIntermediate1 = line(shootPose, intermediate1).linear(Math.toRadians(62.5), Math.toRadians(180));
 
-        // Path 3: Drive to intake (11.3, 37.64) at 0.25 speed
+        // Path 3: Drive to intake (11.3, 37.64) at 0.4x speed
         Pose intakePose = new Pose(11.3, 37.64, Math.toRadians(180));
         Path pathIntake = line(intermediate1, intakePose).linear(Math.toRadians(180), Math.toRadians(180))
-                .with(Constants.foresightConfig.maxPathSpeed.at(0.25));
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
         // Path 4: Drive back to (19.53, 40.55)
         Path pathBackToIntermediate1 = line(intakePose, intermediate1).linear(Math.toRadians(180), Math.toRadians(180));
@@ -84,8 +84,8 @@ public class SpectrixAutoPositionA extends LinearOpMode {
         ballMechanism.startIntake();
         waitSeconds(1.0, "4/9: Waiting for bar to lower");
 
-        // --- Action 5: Drive to intake at 0.25 speed ---
-        followPath(pathIntake, "5/9: Driving to intake (11.3, -7.64) at 0.25 speed");
+        // --- Action 5: Drive to intake at 0.4x speed (with 1.0s timeout if blocked) ---
+        followPathWithTimeout(pathIntake, "5/9: Driving to intake (11.3, -7.64) at 0.4x speed", 1.0);
 
         // --- Action 6: Stay still for 5 seconds ---
         follower.hold(intakePose);
@@ -132,6 +132,38 @@ public class SpectrixAutoPositionA extends LinearOpMode {
             ballMechanism.update();
 
             Pose pose = follower.pose();
+            telemetry.addData("Step", stepName);
+            telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
+            telemetry.addData("Velocity", follower.velocity());
+            telemetry.update();
+        }
+    }
+
+    /**
+     * Helper function to follow a path to completion or timeout when the robot gets stuck.
+     */
+    private void followPathWithTimeout(Path path, String stepName, double timeoutIfStuckSeconds) {
+        follower.follow(path);
+        ElapsedTime timer = new ElapsedTime();
+        Pose lastPose = follower.pose();
+        double lastMovedTime = timer.seconds();
+        
+        while (opModeIsActive() && follower.isBusy()) {
+            follower.update();
+            ballMechanism.update();
+
+            Pose pose = follower.pose();
+            
+            // Check if we've moved significantly (>0.5 inches)
+            if (Math.hypot(pose.x() - lastPose.x(), pose.y() - lastPose.y()) > 0.5) {
+                lastPose = pose;
+                lastMovedTime = timer.seconds();
+            } else if (timer.seconds() - lastMovedTime > timeoutIfStuckSeconds) {
+                telemetry.addLine("ROBOT STUCK: Breaking path early.");
+                follower.stop(); // stop moving and exit early
+                break;
+            }
+
             telemetry.addData("Step", stepName);
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
             telemetry.addData("Velocity", follower.velocity());
