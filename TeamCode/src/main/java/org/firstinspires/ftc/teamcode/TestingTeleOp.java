@@ -116,10 +116,10 @@ public class TestingTeleOp extends OpMode {
         // Adjust Shooter Target RPM (D-Pad Left/Right)
         if (gamepad1.left_trigger > 0.5 && !gamepad1.y && !gamepad1.a && !gamepad1.right_bumper) {
             if (dpadRightPressed) {
-                ballMechanism.adjustShooterRpm(100.0);
+                ballMechanism.adjustShooterRpm(50.0);
             }
             if (dpadLeftPressed) {
-                ballMechanism.adjustShooterRpm(-100.0);
+                ballMechanism.adjustShooterRpm(-50.0);
             }
         }
 

@@ -237,7 +237,7 @@ public class BallMechanism {
     /**
      * Adjusts target shooting RPM up or down by the specified delta.
      *
-     * @param deltaRpm Amount to change RPM by (e.g. +100.0 or -100.0).
+     * @param deltaRpm Amount to change RPM by (e.g. +50.0 or -50.0).
      */
     public void adjustShooterRpm(double deltaRpm) {
         targetShootRpm = Math.min(Constants.Motors.SHOOTER_MAX_RPM, Math.max(1000.0, targetShootRpm + deltaRpm));

@@ -1,0 +1,223 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.api.Paths.through;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import java.util.Locale;
+
+/**
+ * TwoTipAuto (2tipAuto) - Autonomous OpMode with +2.91 Y-offset adjustment.
+ *
+ * <p>Execution Flow:
+ * 1. Start at (48.66, 2.91) facing 90°.
+ * 2. Drive to shooting position (50.98, 7.00) facing 91.19°.
+ * 3. Shoot for 3.5 seconds.
+ * 4. Drive to intermediate position (21.69, 43.26) facing 180°.
+ * 5. Wait 0.5s as bar lowers and intake turns ON.
+ * 6. Drive to intake position (11.22, 43.26) facing 179.39° at 0.4x speed.
+ * 7. Wait 3.5s, then turn intake OFF.
+ * 8. Drive back to intermediate position (21.69, 43.26) facing 180° and raise bar.
+ * 9. Drive to shooting position 2 (57.36, 120.94) facing 268.35° through waypoint (25, 97.91) facing 270°.
+ * 10. Shoot for 3.5 seconds.
+ * 11. Stay in place, turn to heading 90°, hold 0.5s, lower bar, and turn intake ON.
+ * 12. Drive to intake position 2 (44.96, 121.93) facing 87.3° at 0.4x speed.
+ * 13. Hold for 3.5 seconds.
+ * 14. Drive back to shooting position 2 (57.36, 120.94) facing 268.35°.
+ * 15. Shoot for 3.5 seconds.
+ * 16. Drive to handoff position (6.7, 89.81) facing 0°, wait 1.0s after stopping, and hand off pose.
+ */
+@SuppressWarnings("unused")
+@Autonomous(name = "2tipAuto", group = "Autonomous")
+public class TwoTipAuto extends LinearOpMode {
+
+    private Follower follower;
+    private BallMechanism ballMechanism;
+
+    @Override
+    public void runOpMode() throws InterruptedException {
+        follower = Constants.create(hardwareMap);
+        ballMechanism = new BallMechanism(hardwareMap);
+        ballMechanism.setTargetShootRpm(4100); // Standard shooting RPM
+
+        // Start pose: (48.66, 2.91) @ 90°
+        Pose startPose = new Pose(48.66, 2.91, Math.toRadians(90));
+        follower.setPose(startPose);
+
+        // Path 1: Drive to shoot position 1: (50.98, 7.00) @ 91.19°
+        Pose shootPose1 = new Pose(50.98, 7.00, Math.toRadians(91.19));
+        Path pathShoot1 = line(startPose, shootPose1).linear(Math.toRadians(90), Math.toRadians(91.19));
+
+        // Path 2: Drive to intermediate position 1: (21.69, 43.26) @ 180°
+        Pose intermediatePose1 = new Pose(21.69, 43.26, Math.toRadians(180));
+        Path pathIntermediate1 = line(shootPose1, intermediatePose1).linear(Math.toRadians(91.19), Math.toRadians(180));
+
+        // Path 3: Drive to intake position 1: (11.22, 43.26) @ 179.39° at 0.4x speed
+        Pose intakePose1 = new Pose(6, 43.26, Math.toRadians(179.39));
+        Path pathIntake1 = line(intermediatePose1, intakePose1).linear(Math.toRadians(180), Math.toRadians(179.39))
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+
+        // Path 4: Drive back to intermediate position 1: (21.69, 43.26) @ 180°
+        Path pathBackToIntermediate1 = line(intakePose1, intermediatePose1).linear(Math.toRadians(179.39), Math.toRadians(180));
+
+        // Path 5: Drive to shoot position 2: (57.36, 120.94) @ 268.35° through waypoint (25, 97.91) @ 270°
+        Pose waypoint1 = new Pose(25, 97.91, Math.toRadians(270));
+        Pose shootPose2 = new Pose(57.36, 120.94, Math.toRadians(268.35));
+        Path pathShoot2 = through(intermediatePose1, waypoint1, shootPose2).linear(Math.toRadians(180), Math.toRadians(268.35));
+
+        // Turn pose at shoot position 2 facing 90° (held in place, no zero-length line)
+        Pose turnPose = new Pose(57.36, 115, Math.toRadians(90));
+
+        // Path 6: Drive to intake position 2: (44.96, 121.93) @ 87.3° at 0.4x speed
+        Pose intakePose2 = new Pose(44.96, 121.93, Math.toRadians(87.3));
+        Path pathIntake2 = line(turnPose, intakePose2).linear(Math.toRadians(90), Math.toRadians(87.3))
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+
+        // Path 7: Drive back to shoot position 2: (57.36, 120.94) @ 268.35°
+        Path pathBackToShoot2 = line(intakePose2, shootPose2).linear(Math.toRadians(87.3), Math.toRadians(268.35));
+
+        // Path 8: Drive to handoff position: (6.7, 89.81) @ 0°
+        Pose handoffPose = new Pose(6.7, 89.81, Math.toRadians(0));
+        Path pathHandoff = line(shootPose2, handoffPose).linear(Math.toRadians(268.35), Math.toRadians(0));
+
+        telemetry.addData("Status", "2tipAuto Initialized & Ready!");
+        telemetry.addData("Start Pose", startPose);
+        telemetry.update();
+
+        waitForStart();
+
+        if (isStopRequested()) return;
+
+        // --- Action 1: Drive to shoot position 1 (50.98, 7.00) @ 91.19° ---
+        followPath(pathShoot1, "1/16: Driving to Shoot Position 1 (50.98, 7.00)");
+
+        // --- Action 2: Shoot for 3.5 seconds ---
+        follower.hold(shootPose1);
+        shootBalls(3.5, "2/16: Shooting for 3.5 seconds");
+
+        // --- Action 3: Drive to intermediate position 1 (21.69, 43.26) @ 180° ---
+        followPath(pathIntermediate1, "3/16: Driving to Intermediate 1 (21.69, 43.26)");
+
+        // --- Action 4: Wait 0.5s as bar lowers and intake turns ON ---
+        follower.hold(intermediatePose1);
+        ballMechanism.barDown();
+        ballMechanism.startIntake();
+        waitSeconds(0.5, "4/16: Lowering bar & starting intake");
+
+        // --- Action 5: Drive to intake position 1 (11.22, 43.26) @ 179.39° at 0.4x speed ---
+        followPath(pathIntake1, "5/16: Driving to Intake 1 (11.22, 43.26) at 0.4x speed");
+
+        // --- Action 6: Wait for 3.5 seconds, then turn intake OFF ---
+        follower.hold(intakePose1);
+        waitSeconds(3.5, "6/16: Intaking for 3.5 seconds");
+        ballMechanism.idle();
+
+        // --- Action 7: Drive back to intermediate position 1 (21.69, 43.26) and raise bar ---
+        followPath(pathBackToIntermediate1, "7/16: Returning to Intermediate 1 (21.69, 43.26)");
+        follower.hold(intermediatePose1);
+        ballMechanism.barUp();
+
+        // --- Action 8: Drive to shoot position 2 (57.36, 120.94) through waypoint (25, 97.91) ---
+        followPath(pathShoot2, "8/16: Driving to Shoot Position 2 (57.36, 120.94) via Waypoint (25, 97.91)");
+
+        // --- Action 9: Shoot for 3.5 seconds ---
+        follower.hold(shootPose2);
+        shootBalls(3.5, "9/16: Shooting for 3.5 seconds");
+
+        // --- Action 10: Turn in place to heading 90°, hold 0.5s, lower bar, and start intake ---
+        follower.hold(turnPose);
+        ballMechanism.barDown();
+        ballMechanism.startIntake();
+        waitSeconds(0.5, "10/16: Turning to 90°, lowering bar & starting intake");
+
+        // --- Action 11: Drive to intake position 2 (44.96, 121.93) @ 87.3° at 0.4x speed ---
+        followPath(pathIntake2, "11/16: Driving to Intake 2 (44.96, 121.93) at 0.4x speed");
+
+        // --- Action 12: Hold for 3.5 seconds ---
+        follower.hold(intakePose2);
+        waitSeconds(3.5, "12/16: Intaking for 3.5 seconds");
+
+        // --- Action 13: Drive back to shoot position 2 (57.36, 120.94) @ 268.35° ---
+        followPath(pathBackToShoot2, "13/16: Returning to Shoot Position 2 (57.36, 120.94)");
+
+        // --- Action 14: Shoot for 3.5 seconds ---
+        follower.hold(shootPose2);
+        shootBalls(3.5, "14/16: Shooting for 3.5 seconds");
+
+        // --- Action 15: Drive to handoff position (6.7, 89.81) @ 0° ---
+        followPath(pathHandoff, "15/16: Driving to Handoff Position (6.7, 89.81)");
+
+        // --- Action 16: Complete stop, wait 1.0s, and hand off pose ---
+        follower.hold(handoffPose);
+        waitSeconds(1.0, "16/16: Complete stop at handoff position");
+
+        follower.stop();
+        ballMechanism.idle();
+
+        // Preserve end pose for TeleOp handoff
+        Pose finalPose = follower.pose();
+        OpModeStorage.autonomousEndPose = finalPose;
+        SpectrixTeleOp.startingPose = finalPose;
+
+        while (opModeIsActive()) {
+            follower.update();
+            ballMechanism.update();
+            ballMechanism.getRgbLight().cyclePurpleCyan(0.5);
+
+            telemetry.addData("Status", "2tipAuto Complete!");
+            telemetry.addData("Final Saved Pose", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", finalPose.x(), finalPose.y(), Math.toDegrees(finalPose.heading())));
+            telemetry.update();
+        }
+    }
+
+    private void followPath(Path path, String stepName) {
+        follower.follow(path);
+        while (opModeIsActive() && follower.isBusy()) {
+            follower.update();
+            ballMechanism.update();
+
+            Pose pose = follower.pose();
+            telemetry.addData("Step", stepName);
+            telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
+            telemetry.addData("Velocity", follower.velocity());
+            telemetry.update();
+        }
+    }
+
+    private void shootBalls(double durationSeconds, String stepName) {
+        ballMechanism.startShooting();
+        ElapsedTime timer = new ElapsedTime();
+        while (opModeIsActive() && timer.seconds() < durationSeconds) {
+            follower.update();
+            ballMechanism.update();
+
+            Pose pose = follower.pose();
+            telemetry.addData("Step", stepName);
+            telemetry.addData("Shooting Progress", String.format(Locale.US, "%.1f / %.1f sec", timer.seconds(), durationSeconds));
+            telemetry.addData("Shooter RPM", String.format(Locale.US, "%.0f / %.0f RPM", ballMechanism.getCurrentShooterRpm(), ballMechanism.getTargetShootRpm()));
+            telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
+            telemetry.update();
+        }
+        ballMechanism.idle();
+    }
+
+    private void waitSeconds(double seconds, String stepName) {
+        ElapsedTime timer = new ElapsedTime();
+        while (opModeIsActive() && timer.seconds() < seconds) {
+            follower.update();
+            ballMechanism.update();
+
+            telemetry.addData("Step", stepName);
+            telemetry.addData("Wait Progress", String.format(Locale.US, "%.1f / %.1f sec", timer.seconds(), seconds));
+            telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())));
+            telemetry.update();
+        }
+    }
+}

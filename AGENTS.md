@@ -26,7 +26,7 @@ This document records the established architectural patterns, hardware configura
    - **Subsystem Encapsulation & State Machine**: Non-drivetrain mechanism hardware is encapsulated in `BallMechanism.java`, governed by an internal state machine (`IDLE`, `INTAKE`, `OUTTAKE`, `SHOOTING`).
    - **Intake Toggle State**: `X` button toggles `INTAKE` mode ON and OFF. Driving the robot does not affect intake state. Outtaking (`L1`) or Shooting (`R1`) interrupts and turns off intake mode.
    - **Voltage-Compensated PIDF Flywheel Control**: High-speed flywheel velocity is monitored via encoder feedback (`shooter.getVelocity()`) in `RUN_WITHOUT_ENCODER` mode to avoid REV Control Hub firmware PID conflicts. Raw RPM is smoothed using an exponential low-pass filter ($\alpha = 0.25$) and calculated using real delta-time ($\Delta t$) updates (`updateShooterSpeed()`). Feedforward power scales dynamically with battery voltage ($\text{Power}_{FF} = [\text{TargetRPM} \times F_{\text{coeff}}] \times [12.0\text{V} / V_{\text{battery}}]$), while Proportional, Anti-Windup Integral, and Derivative-on-Measurement ($- \frac{d\text{RPM}}{dt} \times D$) terms damp overshoot and instantly boost power during recovery drops.
-   - **Shooter Speed Adjustment**: `adjustShooterRpm(±100.0)` dynamically tunes target RPM (target shooting RPM when shooting, or target idle RPM when idle). Default shooting target is `4350.0` RPM.
+   - **Shooter Speed Adjustment**: `adjustShooterRpm(±50.0)` dynamically tunes target RPM (target shooting RPM when shooting, or target idle RPM when idle). Default shooting target is `4350.0` RPM.
    - **Staged Feed Shooting & Delayed Intake Sequence**: When shooting (`R1`), the flywheel ramps to target velocity. Once within the **150 RPM** tolerance window (`SHOOTER_RPM_TOLERANCE = 150.0`) or a 0.8s recovery timeout (`SHOOTER_RAMP_TIMEOUT_SEC = 0.8`) expires:
      1. The stopper servo OPENS ($0.5$) and the feeder CRServo starts feeding immediately (power `-0.5`).
      2. The transfer intake motor waits **0.1 seconds** (`SHOOTER_TRANSFER_DELAY_SEC = 0.1`) before turning on to allow the feeder to clear initial balls smoothly without jam.
@@ -35,7 +35,7 @@ This document records the established architectural patterns, hardware configura
    - **Asynchronous CSV Logging & Live Gamepad 2 Tuning**: When `ENABLE_ADAPTIVE_TUNING = true`, `ShooterLogger.java` pushes loop telemetry (RPM, power, voltage, state, PIDF values) to a thread-safe `ArrayBlockingQueue` and writes to `/sdcard/FIRST/shooter_logs/` via a background thread (0ms main loop overhead). Operators can tune PIDF gains live on Gamepad 2 (`X` for P, `Y` for I, `A` for D, `B` for FF, and D-Pad Up/Down to adjust values).
    - **Position Preservation & Handoff**: `OpModeStorage.autonomousEndPose` and `SpectrixTeleOp.startingPose` preserve the robot's field pose seamlessly between Autonomous and TeleOp.
 3. **Autonomous Architecture**:
-   - Standard Sequential `LinearOpMode` implementations (`SpectrixAutoPositionA`, `SpectrixAutoPositionB`, `SpectrixAutoPositionC`, `SpectrixAutoTest`).
+   - Standard Sequential `LinearOpMode` implementations (`SpectrixAutoPositionA`, `SpectrixAutoPositionB`, `SpectrixAutoPositionC`, `TwoTipAuto`, `SpectrixAutoTest`).
    - Capped path speeds prevent overshooting during automated positioning and intaking traversals.
    - All Autonomous routines store the final end pose to `OpModeStorage.autonomousEndPose` and `SpectrixTeleOp.startingPose` for seamless Autonomous-to-TeleOp handoff.
 
@@ -105,7 +105,7 @@ This document records the established architectural patterns, hardware configura
 | **Right Stick Vector (X/Y)**                             | **Absolute Pointing Steering**: Robot heading matches the exact 360° angle pointed at by the right stick (Up = 0°, Right = 90°, Down = 180°, Left = 270°); holds last pointed heading on release. |
 | **Left Trigger (`L2`)**                                  | Analog Slow Driving Speed (scales max speed down to `slowModeMultiplier`) |
 | **Left Trigger (`L2`) + D-Pad Up / Down**                | Adjusts `slowModeMultiplier` in steps of `0.1` (clamped between `0.1` and `1.0`) |
-| **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `100` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
+| **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `50` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
 | **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.417`) or Down (`barDown()`, offset `-0.439`, right arm trim `-0.025`) |
 | **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $70\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
@@ -141,6 +141,7 @@ The following files represent the **golden reference implementations** for this 
    - [SpectrixAutoPositionA.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionA.java) — Autonomous OpMode for Position A starting location.
    - [SpectrixAutoPositionB.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionB.java) — Autonomous OpMode for Position B starting location.
    - [SpectrixAutoPositionC.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoPositionC.java) — Autonomous OpMode for Position C starting location.
+   - [TwoTipAuto.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/TwoTipAuto.java) — Autonomous OpMode `2tipAuto` with +2.91 Y-offset adjustment.
    - [SpectrixAutoTest.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixAutoTest.java) — Golden reference for sample procedural execution with Pedro Pathing.
 
 5. **Servo Calibration Implementation**:

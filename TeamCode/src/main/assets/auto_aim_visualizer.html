@@ -115,7 +115,7 @@
 
         textarea {
             width: 100%;
-            height: 220px;
+            height: 180px;
             background-color: #16161a;
             color: #79c0ff;
             border: 1px solid var(--border-color);
@@ -147,6 +147,32 @@
 
         button:hover, label.file-btn:hover {
             background-color: #3e4452;
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-toggle-active {
+            background-color: var(--accent-cyan) !important;
+            color: #000000 !important;
+            font-weight: bold;
+            border-color: #ffffff !important;
+            box-shadow: 0 0 12px rgba(0, 210, 255, 0.6);
+        }
+
+        .rpm-input {
+            width: 90px;
+            background-color: #16161a;
+            color: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 5px 8px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        .rpm-input:focus {
             border-color: var(--accent-cyan);
         }
 
@@ -222,7 +248,36 @@
                 </div>
             </div>
 
-            <div class="metric-title" style="margin-top: 5px;">Config JSON (auto_aim_config.json)</div>
+            <button id="pickModeBtn" onclick="togglePickMode()" style="width: 100%;">🎯 Enable Click-to-Aim Mode</button>
+
+            <div class="readout-card" id="selectedCard" style="border-left-color: #808095;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <div class="metric-title">Point Inspector</div>
+                    <div id="targetBadge" style="font-size:11px; font-weight:bold; color:var(--text-muted);">No Point Selected</div>
+                </div>
+                <div class="metric-value" id="selectedPosText" style="font-size:18px;">Click field to select point</div>
+
+                <div style="display: flex; gap: 10px; margin-top: 8px;">
+                    <div style="flex: 1;">
+                        <div class="metric-title">Direct Aim Angle</div>
+                        <div class="metric-value" id="directAngleVal" style="font-size:18px; color:#ffffff;">--°</div>
+                    </div>
+                    <div style="flex: 1;">
+                        <div class="metric-title">Mesh Heading</div>
+                        <div class="metric-value" id="meshAngleVal" style="font-size:18px; color:var(--accent-cyan);">--°</div>
+                    </div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding-top:8px; border-top:1px solid #2e2e38;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <label for="manualRpmInput" class="metric-title" style="margin:0;">Test RPM:</label>
+                        <input type="number" id="manualRpmInput" class="rpm-input" value="4350" step="50" min="0" max="6000" oninput="onRpmInputChange()">
+                    </div>
+                    <button id="addPointBtn" onclick="addPointToConfig()" style="font-size:11px; padding:5px 10px; display:none; background:#00d2ff; color:#000;">+ Add to Config</button>
+                </div>
+            </div>
+
+            <div class="metric-title" style="margin-top: 2px;">Config JSON (auto_aim_config.json)</div>
             <label for="jsonInput" style="display:none">JSON Config</label>
             <textarea id="jsonInput" spellcheck="false"></textarea>
 
@@ -261,6 +316,10 @@
         let area1Triangles = [];
         let area2Triangles = [];
 
+        let isPickMode = false;
+        let selectedPoint = null;
+        let manualRpm = 4350;
+
         const canvas = document.getElementById('fieldCanvas');
         const ctx = canvas.getContext('2d');
 
@@ -272,6 +331,8 @@
 
         function updateBounds() {
             let allPts = [...(currentConfig.area1 || []), ...(currentConfig.area2 || []), {x: 60, y: 60}, {x: 60, y: 84}];
+            if (selectedPoint) allPts.push(selectedPoint);
+
             let rawMinX = Math.min(0, ...allPts.map(p => p.x));
             let rawMaxX = Math.max(144, ...allPts.map(p => p.x));
             let rawMinY = Math.min(0, ...allPts.map(p => p.y));
@@ -447,6 +508,25 @@
             ctx.fillText(label, pos.x + 12, pos.y + 4);
         }
 
+        /**
+         * Draws a dotted ray starting at (fieldX, fieldY) extending at headingDeg through the field.
+         */
+        function drawDottedRay(fieldX, fieldY, headingDeg, color, lineDash = [4, 4], lengthInches = 220) {
+            const rad = (headingDeg * Math.PI) / 180.0;
+            const start = fieldToCanvas(fieldX, fieldY);
+            const end = fieldToCanvas(fieldX + lengthInches * Math.cos(rad), fieldY + lengthInches * Math.sin(rad));
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash(lineDash);
+            ctx.beginPath();
+            ctx.moveTo(start.x, start.y);
+            ctx.lineTo(end.x, end.y);
+            ctx.stroke();
+            ctx.restore();
+        }
+
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -520,10 +600,73 @@
             ctx.lineWidth = 1.5;
             area2Triangles.forEach(t => drawTriangle(t));
 
-            // Draw Area 1 Calibration Points & Vector Arrows
-            (currentConfig.area1 || []).forEach(p => drawPoint(p, '#00d2ff'));
-            // Draw Area 2 Calibration Points & Vector Arrows
-            (currentConfig.area2 || []).forEach(p => drawPoint(p, '#ff9900'));
+            // Draw Area 1 Dotted Rays & Calibration Points
+            (currentConfig.area1 || []).forEach(p => {
+                drawDottedRay(p.x, p.y, p.headingDeg, 'rgba(0, 210, 255, 0.45)', [4, 4], 220);
+                drawPoint(p, '#00d2ff');
+            });
+
+            // Draw Area 2 Dotted Rays & Calibration Points
+            (currentConfig.area2 || []).forEach(p => {
+                drawDottedRay(p.x, p.y, p.headingDeg, 'rgba(255, 153, 0, 0.45)', [4, 4], 220);
+                drawPoint(p, '#ff9900');
+            });
+
+            // Draw Selected Point Inspector overlay (if active)
+            if (selectedPoint) {
+                const isArea1 = selectedPoint.y < 72;
+                const target = isArea1 ? { x: 60, y: 60, color: '#00d2ff' } : { x: 60, y: 84, color: '#ff9900' };
+                const dx = target.x - selectedPoint.x;
+                const dy = target.y - selectedPoint.y;
+                const directRad = Math.atan2(dy, dx);
+                const directDeg = (directRad * 180.0 / Math.PI + 360.0) % 360.0;
+
+                const pStart = fieldToCanvas(selectedPoint.x, selectedPoint.y);
+                const pTarget = fieldToCanvas(target.x, target.y);
+
+                // Dashed direct line connecting selected point to target
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(pStart.x, pStart.y);
+                ctx.lineTo(pTarget.x, pTarget.y);
+                ctx.stroke();
+                ctx.restore();
+
+                // Dotted ray extending at aim angle through target across field
+                drawDottedRay(selectedPoint.x, selectedPoint.y, directDeg, '#ffffff', [6, 4], 220);
+
+                // Aim vector arrow at selected point
+                drawVectorArrow(selectedPoint.x, selectedPoint.y, directDeg, 18, '#ffffff', 2.5);
+
+                // Selected point marker & ring
+                ctx.fillStyle = target.color;
+                ctx.beginPath();
+                ctx.arc(pStart.x, pStart.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(pStart.x, pStart.y, 9, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Text tag near selected point
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.fillText(`(${selectedPoint.x.toFixed(1)}", ${selectedPoint.y.toFixed(1)}") | ${directDeg.toFixed(1)}° | ${manualRpm} RPM`, pStart.x + 12, pStart.y - 8);
+
+                // Ring around targeted target
+                ctx.save();
+                ctx.strokeStyle = target.color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(pTarget.x, pTarget.y, 14, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
 
             // Check mouse cursor collision & interpolation
             if (mousePos.x > -900 && mousePos.y > -900) {
@@ -655,6 +798,127 @@
             draw();
         });
 
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const clickPos = canvasToField(px, py);
+
+            selectedPoint = {
+                x: Math.round(clickPos.x * 100) / 100,
+                y: Math.round(clickPos.y * 100) / 100
+            };
+
+            updateSelectedPointUI();
+            draw();
+        });
+
+        function togglePickMode() {
+            isPickMode = !isPickMode;
+            const btn = document.getElementById('pickModeBtn');
+            if (isPickMode) {
+                btn.classList.add('btn-toggle-active');
+                btn.innerHTML = '🎯 Click-to-Aim Mode: ACTIVE';
+            } else {
+                btn.classList.remove('btn-toggle-active');
+                btn.innerHTML = '🎯 Enable Click-to-Aim Mode';
+            }
+        }
+
+        function updateSelectedPointUI() {
+            const card = document.getElementById('selectedCard');
+            const badge = document.getElementById('targetBadge');
+            const posText = document.getElementById('selectedPosText');
+            const directVal = document.getElementById('directAngleVal');
+            const meshVal = document.getElementById('meshAngleVal');
+            const addBtn = document.getElementById('addPointBtn');
+
+            if (!selectedPoint) {
+                badge.innerText = 'No Point Selected';
+                badge.style.color = 'var(--text-muted)';
+                posText.innerText = 'Click field to select point';
+                directVal.innerText = '--°';
+                meshVal.innerText = '--°';
+                addBtn.style.display = 'none';
+                card.style.borderLeftColor = '#808095';
+                return;
+            }
+
+            const isArea1 = selectedPoint.y < 72;
+            const target = isArea1 ? { x: 60, y: 60, label: 'Target 1 (60, 60)', color: '#00d2ff' } : { x: 60, y: 84, label: 'Target 2 (60, 84)', color: '#ff9900' };
+
+            const dx = target.x - selectedPoint.x;
+            const dy = target.y - selectedPoint.y;
+            const directRad = Math.atan2(dy, dx);
+            const directDeg = (directRad * 180.0 / Math.PI + 360.0) % 360.0;
+
+            let meshHeading = null;
+            let meshRpm = null;
+            for (let t of area1Triangles) {
+                if (t.contains(selectedPoint.x, selectedPoint.y)) {
+                    meshHeading = t.interpolateHeading(selectedPoint.x, selectedPoint.y);
+                    meshRpm = t.interpolateRpm(selectedPoint.x, selectedPoint.y);
+                    break;
+                }
+            }
+            if (meshHeading === null) {
+                for (let t of area2Triangles) {
+                    if (t.contains(selectedPoint.x, selectedPoint.y)) {
+                        meshHeading = t.interpolateHeading(selectedPoint.x, selectedPoint.y);
+                        meshRpm = t.interpolateRpm(selectedPoint.x, selectedPoint.y);
+                        break;
+                    }
+                }
+            }
+
+            badge.innerText = target.label;
+            badge.style.color = target.color;
+            posText.innerText = `X: ${selectedPoint.x.toFixed(2)}", Y: ${selectedPoint.y.toFixed(2)}"`;
+            directVal.innerText = `${directDeg.toFixed(1)}°`;
+            meshVal.innerText = meshHeading !== null ? `${meshHeading.toFixed(1)}°` : 'Outside Mesh';
+            meshVal.style.color = meshHeading !== null ? 'var(--accent-cyan)' : 'var(--text-muted)';
+            addBtn.style.display = 'inline-block';
+            card.style.borderLeftColor = target.color;
+        }
+
+        function onRpmInputChange() {
+            const val = parseFloat(document.getElementById('manualRpmInput').value);
+            if (!isNaN(val)) {
+                manualRpm = val;
+                draw();
+            }
+        }
+
+        function addPointToConfig() {
+            if (!selectedPoint) return;
+
+            const isArea1 = selectedPoint.y < 72;
+            const target = isArea1 ? { x: 60, y: 60 } : { x: 60, y: 84 };
+            const dx = target.x - selectedPoint.x;
+            const dy = target.y - selectedPoint.y;
+            const directRad = Math.atan2(dy, dx);
+            const directDeg = Math.round(((directRad * 180.0 / Math.PI + 360.0) % 360.0) * 100) / 100;
+
+            const newPt = {
+                x: selectedPoint.x,
+                y: selectedPoint.y,
+                headingDeg: directDeg,
+                shootTargetRpm: manualRpm
+            };
+
+            if (isArea1) {
+                if (!currentConfig.area1) currentConfig.area1 = [];
+                currentConfig.area1.push(newPt);
+            } else {
+                if (!currentConfig.area2) currentConfig.area2 = [];
+                currentConfig.area2.push(newPt);
+            }
+
+            document.getElementById('jsonInput').value = JSON.stringify(currentConfig, null, 2);
+            updateMesh();
+            updateSelectedPointUI();
+        }
+
         function applyJson() {
             try {
                 const text = document.getElementById('jsonInput').value;
@@ -678,7 +942,9 @@
 
         function resetDefault() {
             currentConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+            selectedPoint = null;
             document.getElementById('jsonInput').value = JSON.stringify(currentConfig, null, 2);
+            updateSelectedPointUI();
             updateMesh();
         }
 

@@ -349,10 +349,10 @@ public class SpectrixTeleOp extends OpMode {
                 slowModeMultiplier = Math.max(0.1, slowModeMultiplier - 0.1);
             }
             if (dpadRightPressed) {
-                ballMechanism.adjustShooterRpm(100.0);
+                ballMechanism.adjustShooterRpm(50.0);
             }
             if (dpadLeftPressed) {
-                ballMechanism.adjustShooterRpm(-100.0);
+                ballMechanism.adjustShooterRpm(-50.0);
             }
         }
 
