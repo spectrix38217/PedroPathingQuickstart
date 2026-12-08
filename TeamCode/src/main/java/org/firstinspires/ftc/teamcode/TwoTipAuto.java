@@ -46,7 +46,7 @@ public class TwoTipAuto extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4200); // Standard shooting RPM
+        ballMechanism.setTargetShootRpm(4250); // Set RPM for 1st shooting location
 
         // Start pose: (48.66, 2.91) @ 90°
         Pose startPose = new Pose(48.66, 2.91, Math.toRadians(90));
@@ -65,28 +65,21 @@ public class TwoTipAuto extends LinearOpMode {
         Path pathIntake1 = line(intermediatePose1, intakePose1).linear(Math.toRadians(180), Math.toRadians(179.39))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
-        // Path 4: Drive back to intermediate position 1: (21.69, 43.26) @ 180°
-        Path pathBackToIntermediate1 = line(intakePose1, intermediatePose1).linear(Math.toRadians(179.39), Math.toRadians(180));
-
         // Path 5: Drive to shoot position 2: (57.36, 120.94) @ 268.35° through waypoint (25, 97.91) @ 270°
         Pose waypoint1 = new Pose(25, 97.91, Math.toRadians(270));
-        Pose shootPose2 = new Pose(57.36, 120.94, Math.toRadians(268.35));
+        Pose shootPose2 = new Pose(53.36, 120.94, Math.toRadians(268.35));
         Path pathShoot2 = through(intermediatePose1, waypoint1, shootPose2).linear(Math.toRadians(180), Math.toRadians(268.35));
 
         // Turn pose at shoot position 2 facing 90° (held in place, no zero-length line)
-        Pose turnPose = new Pose(57.36, 115, Math.toRadians(90));
+        Pose turnPose = new Pose(45, 115, Math.toRadians(90));
 
         // Path 6: Drive to intake position 2: (44.96, 121.93) @ 87.3° at 0.4x speed
         Pose intakePose2 = new Pose(44.96, 121.93, Math.toRadians(87.3));
         Path pathIntake2 = line(turnPose, intakePose2).linear(Math.toRadians(90), Math.toRadians(87.3))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
-        // Path 6.5: Drive back to raise bar position: (57.36, 115) @ 90°
-        Pose barRaisePose2 = new Pose(57.36, 115, Math.toRadians(90));
-        Path pathRaiseBar2 = line(intakePose2, barRaisePose2).linear(Math.toRadians(87.3), Math.toRadians(90));
-
-        // Path 7: Drive back to shoot position 2: (57.36, 120.94) @ 268.35°
-        Path pathBackToShoot2 = line(barRaisePose2, shootPose2).linear(Math.toRadians(90), Math.toRadians(268.35));
+        // Raise bar target pose: (45, 115) @ 90°
+        Pose barRaisePose2 = new Pose(45, 115, Math.toRadians(90));
 
         // Path 8: Drive to handoff position: (6.7, 89.81) @ 0°
         Pose handoffPose = new Pose(6.7, 89.81, Math.toRadians(0));
@@ -119,12 +112,12 @@ public class TwoTipAuto extends LinearOpMode {
         // --- Action 5: Drive to intake position 1 (11.22, 43.26) @ 179.39° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake1, "5/16: Driving to Intake 1 (11.22, 43.26) at 0.4x speed", 1.0);
 
-        // --- Action 6: Wait for 1.5 seconds, then turn intake OFF ---
-        follower.hold(intakePose1);
-        waitSeconds(1.5, "6/17: Intaking for 1.5 seconds");
-        ballMechanism.idle();
+        // --- Action 6: Intaking & Jiggle Sequence ---
+        follower.hold(follower.pose());
+        performIntakeJiggle("6");
 
         // --- Action 7: Drive back to intermediate position 1 (21.69, 43.26) and raise bar ---
+        Path pathBackToIntermediate1 = line(follower.pose(), intermediatePose1).linear(follower.pose().heading(), Math.toRadians(180));
         followPath(pathBackToIntermediate1, "7/16: Returning to Intermediate 1 (21.69, 43.26)");
         follower.hold(intermediatePose1);
         ballMechanism.barUp();
@@ -134,6 +127,7 @@ public class TwoTipAuto extends LinearOpMode {
 
         // --- Action 9: Shoot for 3.5 seconds ---
         follower.hold(shootPose2);
+        ballMechanism.setTargetShootRpm(4170); // Set RPM for 2nd shooting location
         shootBalls(3.5, "9/16: Shooting for 3.5 seconds");
 
         // --- Action 10: Turn in place to heading 90°, hold 0.5s, lower bar, and start intake ---
@@ -145,18 +139,19 @@ public class TwoTipAuto extends LinearOpMode {
         // --- Action 11: Drive to intake position 2 (44.96, 121.93) @ 87.3° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake2, "11/17: Driving to Intake 2 (44.96, 121.93) at 0.4x speed", 1.0);
 
-        // --- Action 12: Hold for 1.5 seconds, then turn intake off ---
-        follower.hold(intakePose2);
-        waitSeconds(1.5, "12/17: Intaking for 1.5 seconds");
-        ballMechanism.idle();
+        // --- Action 12: Intaking & Jiggle Sequence ---
+        follower.hold(follower.pose());
+        performIntakeJiggle("12");
         
-        // --- Action 13: Drive back to (57.36, 115) @ 90° to raise the bar ---
-        followPath(pathRaiseBar2, "13/17: Driving to (57.36, 115) to raise bar");
+        // --- Action 13: Drive back to (45, 115) @ 90° to raise the bar ---
+        Path pathRaiseBar2 = line(follower.pose(), barRaisePose2).linear(follower.pose().heading(), Math.toRadians(90));
+        followPath(pathRaiseBar2, "13/17: Driving to (45, 115) to raise bar");
         follower.hold(barRaisePose2);
         ballMechanism.barUp();
         waitSeconds(0.5, "13.5/17: Raising bar");
 
         // --- Action 14: Drive back to shoot position 2 (57.36, 120.94) @ 268.35° ---
+        Path pathBackToShoot2 = line(follower.pose(), shootPose2).linear(follower.pose().heading(), Math.toRadians(268.35));
         followPath(pathBackToShoot2, "14/17: Returning to Shoot Position 2 (57.36, 120.94)");
 
         // --- Action 15: Shoot for 3.5 seconds ---
@@ -263,5 +258,34 @@ public class TwoTipAuto extends LinearOpMode {
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())));
             telemetry.update();
         }
+    }
+
+    private void performIntakeJiggle(String stepPrefix) {
+        // Wait 0.75s instead of full 1.5s
+        waitSeconds(0.75, stepPrefix + ".1: Intaking for 0.75 seconds");
+        
+        // Backward 4 inches
+        Pose currentPose = follower.pose();
+        Pose backwardPose = new Pose(
+                currentPose.x() - 4.0 * Math.cos(currentPose.heading()),
+                currentPose.y() - 4.0 * Math.sin(currentPose.heading()),
+                currentPose.heading()
+        );
+        Path pathBackward = line(currentPose, backwardPose).linear(currentPose.heading(), backwardPose.heading())
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+        followPathWithTimeout(pathBackward, stepPrefix + ".2: Driving backward 4 inches", 0.4);
+
+        // Forward 4 inches
+        Pose currentPoseAfterBack = follower.pose();
+        Pose forwardPose = new Pose(
+                currentPoseAfterBack.x() + 4.0 * Math.cos(currentPoseAfterBack.heading()),
+                currentPoseAfterBack.y() + 4.0 * Math.sin(currentPoseAfterBack.heading()),
+                currentPoseAfterBack.heading()
+        );
+        Path pathForward = line(currentPoseAfterBack, forwardPose).linear(currentPoseAfterBack.heading(), forwardPose.heading())
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+        followPathWithTimeout(pathForward, stepPrefix + ".3: Driving forward 4 inches", 0.4);
+        
+        ballMechanism.idle(); // Turn intake off after jiggle
     }
 }
