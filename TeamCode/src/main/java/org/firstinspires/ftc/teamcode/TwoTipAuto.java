@@ -74,7 +74,7 @@ public class TwoTipAuto extends LinearOpMode {
         Pose turnPose = new Pose(45, 115, Math.toRadians(90));
 
         // Path 6: Drive to intake position 2: (44.96, 121.93) @ 87.3° at 0.4x speed
-        Pose intakePose2 = new Pose(44.96, 121.93, Math.toRadians(87.3));
+        Pose intakePose2 = new Pose(44.96, 125, Math.toRadians(87.3));
         Path pathIntake2 = line(turnPose, intakePose2).linear(Math.toRadians(90), Math.toRadians(87.3))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
@@ -114,7 +114,7 @@ public class TwoTipAuto extends LinearOpMode {
 
         // --- Action 6: Intaking & Jiggle Sequence ---
         follower.hold(follower.pose());
-        performIntakeJiggle("6", 0.75);
+        performIntakeJiggle("6", 0.25);
 
         // --- Action 7: Drive back to intermediate position 1 (21.69, 43.26) and raise bar ---
         Path pathBackToIntermediate1 = line(follower.pose(), intermediatePose1).linear(follower.pose().heading(), Math.toRadians(180));
@@ -127,7 +127,7 @@ public class TwoTipAuto extends LinearOpMode {
 
         // --- Action 9: Shoot for 3.5 seconds ---
         follower.hold(shootPose2);
-        ballMechanism.setTargetShootRpm(4175); // Set RPM for 2nd shooting location
+        ballMechanism.setTargetShootRpm(4230); // Set RPM for 2nd shooting location
         shootBalls(3.5, "9/16: Shooting for 3.5 seconds");
 
         // --- Action 10: Turn in place to heading 90°, hold 0.5s, lower bar, and start intake ---
