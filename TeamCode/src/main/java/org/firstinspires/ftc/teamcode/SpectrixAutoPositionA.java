@@ -33,7 +33,7 @@ public class SpectrixAutoPositionA extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4250); // Launch at 4550 RPM for Position A
+        ballMechanism.setTargetShootRpm(4250); // Set shooting RPM
 
         Pose startPose = new Pose(0, 22.64, 0); // Starting position for Position A
         follower.setPose(startPose);
@@ -51,8 +51,7 @@ public class SpectrixAutoPositionA extends LinearOpMode {
         Path pathIntake = line(intermediate1, intakePose).linear(Math.toRadians(180), Math.toRadians(180))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
-        // Path 4: Drive back to (19.53, 40.55)
-        Path pathBackToIntermediate1 = line(intakePose, intermediate1).linear(Math.toRadians(180), Math.toRadians(180));
+
 
         // Path 5: Drive to handoff position: X: 6.0 in, Y: 88.64 in, Heading: 0°
         Pose handoffPose = new Pose(6, 88.64, 0);
@@ -87,13 +86,14 @@ public class SpectrixAutoPositionA extends LinearOpMode {
         // --- Action 5: Drive to intake at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake, "5/9: Driving to intake (11.3, -7.64) at 0.4x speed", 1.0);
 
-        // --- Action 6: Stay still for 1.5 seconds ---
-        follower.hold(intakePose);
-        waitSeconds(1.5, "6/9: Intaking for 1.5 seconds");
-        ballMechanism.idle(); // Turn intake off
+        // --- Action 6: Intaking & Jiggle Sequence ---
+        follower.hold(follower.pose());
+        performIntakeJiggle("6", 1.5);
 
         // --- Action 7: Drive back to intermediate1 and raise bar ---
-        followPath(pathBackToIntermediate1, "7/9: Driving back to (19.53, -4.73)");
+        Path pathBackToIntermediate = line(follower.pose(), intermediate1).linear(follower.pose().heading(), Math.toRadians(180));
+        followPath(pathBackToIntermediate, "7/9: Driving back to (19.53, -4.73)");
+        follower.hold(intermediate1);
         ballMechanism.barUp();
 
         // --- Action 8: Drive to handoff position (6, 43.36) @ 0° heading ---
@@ -207,5 +207,34 @@ public class SpectrixAutoPositionA extends LinearOpMode {
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())));
             telemetry.update();
         }
+    }
+
+    private void performIntakeJiggle(String stepPrefix, double initialWaitSeconds) {
+        // Wait before jiggle
+        waitSeconds(initialWaitSeconds, stepPrefix + ".1: Intaking for " + initialWaitSeconds + " seconds");
+        
+        // Backward 4 inches
+        Pose currentPose = follower.pose();
+        Pose backwardPose = new Pose(
+                currentPose.x() - 4.0 * Math.cos(currentPose.heading()),
+                currentPose.y() - 4.0 * Math.sin(currentPose.heading()),
+                currentPose.heading()
+        );
+        Path pathBackward = line(currentPose, backwardPose).linear(currentPose.heading(), backwardPose.heading())
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+        followPathWithTimeout(pathBackward, stepPrefix + ".2: Driving backward 4 inches", 0.4);
+
+        // Forward 4 inches
+        Pose currentPoseAfterBack = follower.pose();
+        Pose forwardPose = new Pose(
+                currentPoseAfterBack.x() + 4.0 * Math.cos(currentPoseAfterBack.heading()),
+                currentPoseAfterBack.y() + 4.0 * Math.sin(currentPoseAfterBack.heading()),
+                currentPoseAfterBack.heading()
+        );
+        Path pathForward = line(currentPoseAfterBack, forwardPose).linear(currentPoseAfterBack.heading(), forwardPose.heading())
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+        followPathWithTimeout(pathForward, stepPrefix + ".3: Driving forward 4 inches", 0.4);
+        
+        ballMechanism.idle(); // Turn intake off after jiggle
     }
 }

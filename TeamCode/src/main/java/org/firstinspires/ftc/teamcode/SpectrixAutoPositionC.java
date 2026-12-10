@@ -42,7 +42,7 @@ public class SpectrixAutoPositionC extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4250); // Set target shooting RPM
+        ballMechanism.setTargetShootRpm(4200); // Set target shooting RPM
 
         Pose startPose = new Pose(0, 126.26, Math.toRadians(0)); // Starting position for Position C
         follower.setPose(startPose);
@@ -60,12 +60,7 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         Path pathIntake = line(intermediatePose, intakePose).linear(Math.toRadians(90), Math.toRadians(90))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
-        // Path 4: Drive backwards 8 inches to X: 43.19 in, Y: 110.50 in, Heading: 90°
-        Pose backwardPose = new Pose(43.19, 110.50, Math.toRadians(90));
-        Path pathBackward = line(intakePose, backwardPose).linear(Math.toRadians(90), Math.toRadians(90));
 
-        // Path 5: Drive back to shooting position: X: 42.40 in, Y: 118.30 in, Heading: 285.26°
-        Path pathBackToShoot = line(backwardPose, shootPose).linear(Math.toRadians(90), Math.toRadians(285.26));
 
         // Path 6: Drive to handoff position: X: 6.61 in, Y: 106.18 in, Heading: 0°
         Pose handoffPose = new Pose(6.61, 106.18, Math.toRadians(0));
@@ -101,12 +96,13 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         // --- Action 5: Drive to intake (43.19, 118.5) @ 90° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake, "6/14: Driving to intake (43.19, 118.5) at 0.4x speed", 1.0);
 
-        // --- Action 6: Stop for 1.5 seconds, then turn off intake ---
-        follower.hold(intakePose);
-        waitSeconds(1.5, "7/14: Intaking for 1.5 seconds");
-        ballMechanism.idle(); // Turn off intake
+        // --- Action 6: Intaking & Jiggle Sequence ---
+        follower.hold(follower.pose());
+        performIntakeJiggle("7", 1.5);
 
         // --- Action 7: Drive backwards 8 inches to (43.19, 110.50) @ 90° before raising bar ---
+        Pose backwardPose = new Pose(43.19, 110.50, Math.toRadians(90));
+        Path pathBackward = line(follower.pose(), backwardPose).linear(follower.pose().heading(), Math.toRadians(90));
         followPath(pathBackward, "8/14: Driving backwards 8 in to (43.19, 110.50)");
 
         // --- Action 8: Raise bar ---
@@ -115,6 +111,7 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         waitSeconds(0.5, "9/14: Raising bar");
 
         // --- Action 9: Drive back to shooting position (42.40, 118.30) @ 285.26° ---
+        Path pathBackToShoot = line(follower.pose(), shootPose).linear(follower.pose().heading(), Math.toRadians(285.26));
         followPath(pathBackToShoot, "10/14: Driving back to shooting position (42.40, 118.30)");
 
         // --- Action 10: Hold at shoot position and shoot for 4 seconds ---
@@ -220,5 +217,34 @@ public class SpectrixAutoPositionC extends LinearOpMode {
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading())));
             telemetry.update();
         }
+    }
+
+    private void performIntakeJiggle(String stepPrefix, double initialWaitSeconds) {
+        // Wait before jiggle
+        waitSeconds(initialWaitSeconds, stepPrefix + ".1: Intaking for " + initialWaitSeconds + " seconds");
+        
+        // Backward 4 inches
+        Pose currentPose = follower.pose();
+        Pose backwardPose = new Pose(
+                currentPose.x() - 4.0 * Math.cos(currentPose.heading()),
+                currentPose.y() - 4.0 * Math.sin(currentPose.heading()),
+                currentPose.heading()
+        );
+        Path pathBackward = line(currentPose, backwardPose).linear(currentPose.heading(), backwardPose.heading())
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+        followPathWithTimeout(pathBackward, stepPrefix + ".2: Driving backward 4 inches", 0.4);
+
+        // Forward 4 inches
+        Pose currentPoseAfterBack = follower.pose();
+        Pose forwardPose = new Pose(
+                currentPoseAfterBack.x() + 4.0 * Math.cos(currentPoseAfterBack.heading()),
+                currentPoseAfterBack.y() + 4.0 * Math.sin(currentPoseAfterBack.heading()),
+                currentPoseAfterBack.heading()
+        );
+        Path pathForward = line(currentPoseAfterBack, forwardPose).linear(currentPoseAfterBack.heading(), forwardPose.heading())
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
+        followPathWithTimeout(pathForward, stepPrefix + ".3: Driving forward 4 inches", 0.4);
+        
+        ballMechanism.idle(); // Turn intake off after jiggle
     }
 }
