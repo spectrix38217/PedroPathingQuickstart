@@ -33,7 +33,7 @@ public class SpectrixAutoPositionA extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4350); // Launch at 4550 RPM for Position A
+        ballMechanism.setTargetShootRpm(4250); // Launch at 4550 RPM for Position A
 
         Pose startPose = new Pose(0, 22.64, 0); // Starting position for Position A
         follower.setPose(startPose);
@@ -47,7 +47,7 @@ public class SpectrixAutoPositionA extends LinearOpMode {
         Path pathIntermediate1 = line(shootPose, intermediate1).linear(Math.toRadians(62.5), Math.toRadians(180));
 
         // Path 3: Drive to intake (11.3, 37.64) at 0.4x speed
-        Pose intakePose = new Pose(11.3, 37.64, Math.toRadians(180));
+        Pose intakePose = new Pose(11, 37.64, Math.toRadians(180));
         Path pathIntake = line(intermediate1, intakePose).linear(Math.toRadians(180), Math.toRadians(180))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 

@@ -38,7 +38,7 @@ public class SpectrixAutoPositionB extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4350); // Set shooting RPM
+        ballMechanism.setTargetShootRpm(4250); // Set shooting RPM
 
         Pose startPose = new Pose(0, 56.65, 0); // Starting position for Position B
         follower.setPose(startPose);
