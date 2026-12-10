@@ -46,7 +46,7 @@ public class TwoTipAuto extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4250); // Set RPM for 1st shooting location
+        ballMechanism.setTargetShootRpm(4200); // Set RPM for 1st shooting location
 
         // Start pose: (48.66, 2.91) @ 90°
         Pose startPose = new Pose(48.66, 2.91, Math.toRadians(90));
@@ -127,7 +127,7 @@ public class TwoTipAuto extends LinearOpMode {
 
         // --- Action 9: Shoot for 3.5 seconds ---
         follower.hold(shootPose2);
-        ballMechanism.setTargetShootRpm(4170); // Set RPM for 2nd shooting location
+        ballMechanism.setTargetShootRpm(4150); // Set RPM for 2nd shooting location
         shootBalls(3.5, "9/16: Shooting for 3.5 seconds");
 
         // --- Action 10: Turn in place to heading 90°, hold 0.5s, lower bar, and start intake ---
