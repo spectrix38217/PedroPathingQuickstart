@@ -11,7 +11,7 @@
     { "x": 54.61, "y": 12.44, "headingDeg": 94.80, "shootTargetRpm": 4250.0 },
     { "x": 101.38, "y": -1.85, "headingDeg": 137.90, "shootTargetRpm": 4750.0},
     { "x": 83.43, "y": 1.14, "headingDeg": 126.60, "shootTargetRpm": 4650.0},
-    { "x": 96.02, "y": 13.07, "headingDeg": 140.81, "shootTargetRpm": 4350.0 }
+    { "x": 96.02, "y": 13.07, "headingDeg": 143.81, "shootTargetRpm": 4350.0 }
   ],
   "area2": [
     { "x": 7.01, "y": 126.14, "headingDeg": 317.21, "shootTargetRpm": 4550.0 },
