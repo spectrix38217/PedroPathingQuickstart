@@ -74,8 +74,7 @@ public class SpectrixAutoPositionC extends LinearOpMode {
 
         if (isStopRequested()) return;
 
-        // --- Action 1: Pre-spool shooter flywheel & drive to shooting position (42.40, 118.30) @ 285.26° ---
-        ballMechanism.startShooting();
+        // --- Action 1: Drive to shooting position (42.40, 118.30) @ 285.26° ---
         followPath(pathShoot, "1/14: Driving to Shoot Position (42.40, 118.30) @ 285.26°");
 
         // Hold position for 5 seconds before shooting
