@@ -76,7 +76,7 @@ This document records the established architectural patterns, hardware configura
   - `transfer` — Motor (Hardware map name: `"transfer"`, intake power: `0.7`, shooting power: `1.0`, outtake: `-0.6`, zero power behavior: `BRAKE`)
 - **Shooter Flywheel**:
   - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5600.0` RPM, idle speed: `2500.0` RPM, target shooting speed: `4250.0` RPM, zero power behavior: `FLOAT`)
-  - `shooter2` — `DcMotorEx` dual motor on Expansion Hub 2 port 1 (Hardware map name: `"shooter2"`, runs synchronously at same power output as `shooter` without encoder cable)
+  - `shooter2` — `DcMotorEx` dual motor on Expansion Hub 2 port 1 (Hardware map name: `"shooter2"`, Direction: `REVERSE`, runs synchronously at same power output as `shooter` without encoder cable)
 - **RGB Indicator Light (`RgbLight`)**:
   - `light` — Servo (Hardware map name: `"light"`, PWM range: `500` to `2500`µs). Controlled via `RgbLight.java` class. Default color is Purple (`0.700` / `1900`µs). In TeleOp, changes to Cyan (`0.550` / `1600`µs) ONLY when inside the Auto Aim zone (shooting or not), Purple otherwise. In Autonomous, light is Cyan while shooting regardless of position, Purple otherwise. Cycles Purple and Cyan at 0.5s intervals upon completion of Autonomous OpModes.
 
