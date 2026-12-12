@@ -335,14 +335,17 @@ public class BallMechanism {
                     initialRampUpCompleted = true;
                 }
 
-                // Check if flywheel is in target speed window AND has completed the initial spool up
-                boolean atSpeed = (absRpmError <= Constants.Motors.SHOOTER_RPM_TOLERANCE) && initialRampUpCompleted;
+                // Check if flywheel is in target speed window (allows up to +200 RPM overshoot before delaying)
+                boolean atSpeed = (currentShooterRpm >= activeShootRpm - Constants.Motors.SHOOTER_RPM_TOLERANCE) 
+                               && (currentShooterRpm <= activeShootRpm + 200.0);
 
                 if (!feederReady) {
                     double timeSincePause = shootingTimer.seconds();
-                    boolean recoveryTimeout = (timeSincePause >= Constants.Motors.SHOOTER_RAMP_TIMEOUT_SEC);
+                    // Dynamic timeout: scales linearly for high RPMs (e.g., 4300 = 0.5s, 4800 = 1.0s)
+                    double dynamicTimeout = Constants.Motors.SHOOTER_RAMP_TIMEOUT_SEC + Math.max(0.0, (activeShootRpm - 4300.0) * 0.001);
+                    boolean recoveryTimeout = (timeSincePause >= dynamicTimeout);
 
-                    // Allow feed if RPM is in window OR recovery timeout (0.8s) expires OR force feed override is active
+                    // Allow feed if RPM is in window OR dynamic recovery timeout expires OR force feed override is active
                     if (atSpeed || recoveryTimeout || forceFeedOverride) {
                         feederReady = true;
                         feederTimer.reset(); // Reset delay timer for transfer intake wheels
@@ -455,7 +458,7 @@ public class BallMechanism {
         double pOutput = rpmError * Constants.ShooterTuning.shooterP;
 
         // Active Closed-Loop Velocity Integrator (drives steady-state RPM error directly to 0 RPM)
-        if (Math.abs(rpmError) < 800.0) {
+        if (Math.abs(rpmError) < 250.0) {
             integralRpmError += rpmError * dt;
             // Anti-windup cap on integral error (allows up to 45% power adjustment to maintain exact target RPM)
             double maxIntegralOutput = 0.45;
@@ -463,18 +466,29 @@ public class BallMechanism {
                 double maxIntegralError = maxIntegralOutput / Constants.ShooterTuning.shooterI;
                 integralRpmError = Math.min(maxIntegralError, Math.max(-maxIntegralError, integralRpmError));
             }
-        } else {
-            integralRpmError = 0.0;
         }
         double iOutput = integralRpmError * Constants.ShooterTuning.shooterI;
 
         // Derivative on measurement (dampens overshoot and provides immediate boost when RPM drops)
         double dRpm = (currentShooterRpm - lastShooterRpm) / dt;
         double dOutput = -dRpm * Constants.ShooterTuning.shooterD;
+        
+        // Disable derivative parachute ONLY during the initial 0-4000 RPM spool-up to allow maximum acceleration.
+        // Once the flywheel hits the target for the first time (initialRampUpCompleted = true), 
+        // the parachute is re-armed to catch voltage-spike overshoots during rapid fire recoveries!
+        if (!initialRampUpCompleted && dRpm > 0) {
+            dOutput = 0.0;
+        }
         lastShooterRpm = currentShooterRpm;
 
         // Sum PIDF outputs and clamp motor power between 0.0 and 1.0
         double targetPower = ffPower + pOutput + iOutput + dOutput;
+
+        // Bang-Bang spool up: force 100% power if we are spooling up and still more than 150 RPM away
+        if (!initialRampUpCompleted && rpmError > 150.0) {
+            targetPower = 1.0;
+        }
+
         shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
         // --- ADAPTIVE TUNING LOGIC ---
@@ -516,7 +530,8 @@ public class BallMechanism {
             }
             
             // Detect Overshoot (Tighter boundary matching SHOOTER_RPM_TOLERANCE for dual motors)
-            if (!inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE && targetPower > 0.0) {
+            // Ensure target RPM hasn't dropped recently, which would create a fake overshoot calculation
+            if (!inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE && targetPower > 0.0 && targetShooterRpm >= lastRpmTarget - 20.0) {
                 Constants.ShooterTuning.shooterP = Math.max(0.0001, Constants.ShooterTuning.shooterP - 0.00002);
                 Constants.ShooterTuning.shooterD = Math.min(0.00015, Constants.ShooterTuning.shooterD + 0.000001); // Increase derivative damping on overshoot
             }

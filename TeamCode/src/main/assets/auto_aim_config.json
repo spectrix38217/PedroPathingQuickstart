@@ -1,14 +1,14 @@
 {
   "area1": [
     { "x": 3.39, "y": -1.89, "headingDeg": 44, "shootTargetRpm": 4750.0 },
-    { "x": 39.92, "y": 1.02, "headingDeg": 77.75, "shootTargetRpm": 4350},
+    { "x": 39.92, "y": 1.02, "headingDeg": 77.75, "shootTargetRpm": 4400},
     { "x": 61.06, "y": 14.96, "headingDeg": 100.27, "shootTargetRpm": 4150},
-    { "x": 52.72, "y": -1.97, "headingDeg": 91.5, "shootTargetRpm": 4350},
+    { "x": 52.72, "y": -1.97, "headingDeg": 91.5, "shootTargetRpm": 4400},
     { "x": 3.26, "y": 1.57, "headingDeg": 43.32, "shootTargetRpm": 4750.0},
     { "x": 51.93, "y": 18.39, "headingDeg": 92.51, "shootTargetRpm": 4100},
     { "x": 16.50, "y": 27.36, "headingDeg": 24.84, "shootTargetRpm": 4350.0 },
-    { "x": 56.57, "y": -0.35, "headingDeg": 96.68, "shootTargetRpm": 4350},
-    { "x": 51.65, "y": -3.74, "headingDeg": 91, "shootTargetRpm": 4350},
+    { "x": 56.57, "y": -0.35, "headingDeg": 94.8, "shootTargetRpm": 4400},
+    { "x": 51.65, "y": -3.74, "headingDeg": 91, "shootTargetRpm": 4400},
     { "x": 54.61, "y": 12.44, "headingDeg": 94.80, "shootTargetRpm": 4150.0 },
     { "x": 101.38, "y": -1.85, "headingDeg": 137.90, "shootTargetRpm": 4750.0},
     { "x": 83.43, "y": 1.14, "headingDeg": 126.60, "shootTargetRpm": 4650.0},

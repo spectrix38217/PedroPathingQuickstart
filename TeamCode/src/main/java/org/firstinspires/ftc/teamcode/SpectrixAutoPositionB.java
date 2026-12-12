@@ -79,6 +79,7 @@ public class SpectrixAutoPositionB extends LinearOpMode {
 
         // Hold position during shooting to resist recoil
         follower.hold(shootPose);
+        waitSeconds(0.1, "Settling before shot");
 
         // --- Action 2: Hold still and shoot for 4 seconds ---
         shootBalls(4.0, "2/10: Shooting 4 Balls");
@@ -96,7 +97,6 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         followPathWithTimeout(pathIntake, "5/10: Driving to intake (10.87, -15.67) at 0.4x speed", 1.0);
 
         // --- Action 6: Intaking & Jiggle Sequence ---
-        follower.hold(follower.pose());
         performIntakeJiggle("6", 1.5);
 
         // --- Action 7: Drive back to (27.64, -15.28) @ 180° ---
@@ -108,11 +108,11 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         waitSeconds(0.5, "8/10: Waiting for bar to raise");
 
         // --- Action 9: Drive to (7.13, 34.09) @ 0° heading ---
-        followPath(pathHandoff, "9/10: Driving to Handoff (7.13, 34.09) @ 0°");
+        followPathWithTimeout(pathHandoff, "9/10: Driving to Handoff (7.13, 34.09) @ 0°", 1.5);
 
         // --- Action 10: When robot is still, hand off position to teleop ---
         follower.hold(handoffPose);
-        waitSeconds(1.5, "10/10: Holding final position at handoff");
+        waitSeconds(0.2, "10/10: Holding final position at handoff");
 
         follower.stop();
         ballMechanism.idle();
@@ -121,15 +121,9 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         OpModeStorage.autonomousEndPose = finalPose;
         SpectrixTeleOp.startingPose = finalPose;
 
-        while (opModeIsActive()) {
-            follower.update();
-            ballMechanism.update();
-            ballMechanism.getRgbLight().cyclePurpleCyan(0.5);
-
-            telemetry.addData("Status", "Autonomous Position B Complete!");
-            telemetry.addData("Final Saved Pose", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", finalPose.x(), finalPose.y(), Math.toDegrees(finalPose.heading())));
-            telemetry.update();
-        }
+        telemetry.addData("Status", "Autonomous Position B Complete!");
+        telemetry.addData("Final Saved Pose", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", finalPose.x(), finalPose.y(), Math.toDegrees(finalPose.heading())));
+        telemetry.update();
     }
 
     private void followPath(Path path, String stepName) {

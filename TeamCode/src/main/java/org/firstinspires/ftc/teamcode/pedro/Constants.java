@@ -108,7 +108,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double STOPPER_CLOSED_POS = 0.3;
 
         // Feeder CRServo Power Levels (-1.0 to 1.0)
-        public static double FEEDER_SHOOT_POWER = -0.9; // Constant slower speed for better consistency
+        public static double FEEDER_SHOOT_POWER = -0.8; // Constant slower speed for better consistency
         public static double FEEDER_HOLD_POWER = 0.0;  // Holding position (stopped)
     }
 
@@ -129,15 +129,15 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_IDLE_RPM = 3000.0;     // Predefined idle speed
         public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed
         public static double SHOOTER_RPM_TOLERANCE = 80.0;  // RPM buffer window before stopper opens / re-stabilizes
-        public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.8; // Maximum wait time before forced feed
+        public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.5; // Maximum wait time before forced feed
         public static double SHOOTER_TRANSFER_DELAY_SEC = 0.35; // Delay before starting transfer intake motor after feeder starts
         public static double SHOOTER_TICKS_PER_REV = 28.0; // 1:1 encoder ticks per revolution
         
         // Note: The following PIDF gains act as default fallbacks.
         // If ShooterTuning.ENABLE_ADAPTIVE_TUNING is true, they will be overridden by the persistent values loaded from /sdcard/FIRST/shooter_tuning.txt
-        public static double SHOOTER_P = 0.00015;         // Proportional gain tuned for dual-motor fast RPM correction
+        public static double SHOOTER_P = 0.00010;         // Proportional gain tuned for dual-motor fast RPM correction
         public static double SHOOTER_I = 0.00025;         // Active integral gain to eliminate steady-state RPM error
-        public static double SHOOTER_D = 0.000085;        // Derivative gain for damping dual-motor overshoot & recovery drops
+        public static double SHOOTER_D = 0.00015;        // Derivative gain for damping dual-motor overshoot & recovery drops
         public static double SHOOTER_FILTER_ALPHA = 0.35;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
