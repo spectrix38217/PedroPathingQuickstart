@@ -133,9 +133,13 @@ public class TestingTeleOp extends OpMode {
         Pose pose = follower.pose();
         Velocity velocity = follower.velocity();
 
+        double activeTargetRpm = ballMechanism.getActiveShootRpm();
+        double manualOffset = ballMechanism.getTargetShootRpm() - Constants.Motors.SHOOTER_SHOOT_RPM;
+        String offsetStr = (manualOffset != 0.0) ? String.format(Locale.US, " [Offset: %+.0f RPM]", manualOffset) : "";
+
         telemetry.addData("build", BuildConfig.BUILD_TIME);
         telemetry.addData("position", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
-        telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM [ShootTarget: %.0f RPM] (Pwr: %.2f)", ballMechanism.getCurrentShooterRpm(), ballMechanism.getTargetShootRpm(), ballMechanism.getTargetShootRpm(), ballMechanism.getShooterPower()));
+        telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM%s (Pwr: %.2f)", ballMechanism.getCurrentShooterRpm(), activeTargetRpm, offsetStr, ballMechanism.getShooterPower()));
         telemetry.addData("state", String.format(Locale.US, "Mech: %s", ballMechanism.getCurrentState()));
         telemetry.addData("velocity", String.format(Locale.US, "VX: %.2f, VY: %.2f, W: %.2f°/s", velocity.vx, velocity.vy, Math.toDegrees(velocity.omega)));
 

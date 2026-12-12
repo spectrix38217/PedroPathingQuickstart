@@ -120,7 +120,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
 
         // Transfer Motor Power Levels
         public static double TRANSFER_INTAKE_POWER = 0.7;   // Intake speed
-        public static double TRANSFER_SHOOTING_POWER = 1.0; // Feed speed during shooting
+        public static double TRANSFER_SHOOTING_POWER = 0.7; // Feed speed during shooting
         public static double TRANSFER_OUTTAKE_POWER = -0.6; // Outtake speed (negative for reverse direction)
         public static double TRANSFER_STOP_POWER = 0.0;
 
@@ -130,7 +130,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed
         public static double SHOOTER_RPM_TOLERANCE = 80.0;  // RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.8; // Maximum wait time before forced feed
-        public static double SHOOTER_TRANSFER_DELAY_SEC = 0; // Delay before starting transfer intake motor after feeder starts
+        public static double SHOOTER_TRANSFER_DELAY_SEC = 0.1; // Delay before starting transfer intake motor after feeder starts
         public static double SHOOTER_TICKS_PER_REV = 28.0; // 1:1 encoder ticks per revolution
         
         // Note: The following PIDF gains act as default fallbacks.

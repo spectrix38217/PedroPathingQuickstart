@@ -93,7 +93,8 @@ public class TwoTipAuto extends LinearOpMode {
 
         if (isStopRequested()) return;
 
-        // --- Action 1: Drive to shoot position 1 (50.98, 7.00) @ 91.19° ---
+        // --- Action 1: Pre-spool shooter flywheel & drive to shoot position 1 (50.98, 7.00) @ 91.19° ---
+        ballMechanism.startShooting();
         followPath(pathShoot1, "1/16: Driving to Shoot Position 1 (50.98, 7.00)");
 
         // --- Action 2: Shoot for 3.5 seconds ---
@@ -122,12 +123,13 @@ public class TwoTipAuto extends LinearOpMode {
         follower.hold(intermediatePose1);
         ballMechanism.barUp();
 
-        // --- Action 8: Drive to shoot position 2 (57.36, 120.94) through waypoint (25, 97.91) ---
+        // --- Action 8: Pre-spool shooter flywheel & drive to shoot position 2 (57.36, 120.94) through waypoint (25, 97.91) ---
+        ballMechanism.setTargetShootRpm(4230); // Set RPM for 2nd shooting location
+        ballMechanism.startShooting();
         followPath(pathShoot2, "8/16: Driving to Shoot Position 2 (57.36, 120.94) via Waypoint (25, 97.91)");
 
         // --- Action 9: Shoot for 3.5 seconds ---
         follower.hold(shootPose2);
-        ballMechanism.setTargetShootRpm(4230); // Set RPM for 2nd shooting location
         shootBalls(3.5, "9/16: Shooting for 3.5 seconds");
 
         // --- Action 10: Turn in place to heading 90°, hold 0.5s, lower bar, and start intake ---
@@ -150,7 +152,8 @@ public class TwoTipAuto extends LinearOpMode {
         ballMechanism.barUp();
         waitSeconds(0.5, "13.5/17: Raising bar");
 
-        // --- Action 14: Drive back to shoot position 2 (57.36, 120.94) @ 268.35° ---
+        // --- Action 14: Pre-spool shooter flywheel & drive back to shoot position 2 (57.36, 120.94) @ 268.35° ---
+        ballMechanism.startShooting();
         Path pathBackToShoot2 = line(follower.pose(), shootPose2).linear(follower.pose().heading(), Math.toRadians(268.35));
         followPath(pathBackToShoot2, "14/17: Returning to Shoot Position 2 (57.36, 120.94)");
 

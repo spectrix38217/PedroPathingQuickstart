@@ -92,7 +92,7 @@ This document records the established architectural patterns, hardware configura
 - **Telemetry Layout Order Standards**:
   - `build`: Always first line (`BuildConfig.BUILD_TIME`).
   - `position`: `X: %.2f in, Y: %.2f in, H: %.2f°`.
-  - `shooterRPM`: Prominent top parameter `%.0f / %.0f RPM [ShootTarget: %.0f RPM] (Pwr: %.2f)`.
+  - `shooterRPM`: Prominent top parameter `%.0f / %.0f RPM [Offset: %+.0f RPM] (Pwr: %.2f)`. Shows active target RPM (combining Auto Aim interpolated RPM + manual driver offset).
   - `state`: Prominent top parameter `Mech: %s%s | AutoDrive: %s`.
 
 ### Loop Safety & Non-Blocking Rules

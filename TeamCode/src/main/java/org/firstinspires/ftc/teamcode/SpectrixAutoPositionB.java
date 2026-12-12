@@ -70,7 +70,8 @@ public class SpectrixAutoPositionB extends LinearOpMode {
 
         if (isStopRequested()) return;
 
-        // --- Action 1: Drive to shooting position (42.17, -51.38) @ 73.26° ---
+        // --- Action 1: Pre-spool shooter flywheel & drive to shooting position (42.17, -51.38) @ 73.26° ---
+        ballMechanism.startShooting();
         followPath(pathShoot, "1/10: Driving to Shoot Position (42.17, -51.38) @ 73.26°");
 
         // Hold position during shooting to resist recoil

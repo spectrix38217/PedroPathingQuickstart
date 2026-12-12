@@ -367,15 +367,30 @@ public class SpectrixTeleOp extends OpMode {
         Pose pose = follower.pose();
         Velocity velocity = follower.velocity();
 
+        double activeTargetRpm = ballMechanism.getActiveShootRpm();
+        double manualOffset = ballMechanism.getTargetShootRpm() - Constants.Motors.SHOOTER_SHOOT_RPM;
+        String offsetStr = (manualOffset != 0.0) ? String.format(Locale.US, " [Offset: %+.0f RPM]", manualOffset) : "";
+
         telemetry.addData("build", BuildConfig.BUILD_TIME);
         telemetry.addData("position", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
-        telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM [ShootTarget: %.0f RPM] (Pwr: %.2f)", ballMechanism.getCurrentShooterRpm(), ballMechanism.getTargetShootRpm(), ballMechanism.getTargetShootRpm(), ballMechanism.getShooterPower()));
+        telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM%s (Pwr: %.2f)", ballMechanism.getCurrentShooterRpm(), activeTargetRpm, offsetStr, ballMechanism.getShooterPower()));
         telemetry.addData("state", String.format(Locale.US, "Mech: %s%s | AutoDrive: %s",
                 ballMechanism.getCurrentState(),
                 (ballMechanism.getCurrentState() == BallMechanism.State.SHOOTING && ballMechanism.isForceFeedOverride()) ? " [FORCE FEED]" : "",
                 automatedDrive ? activeTargetName : "OFF"));
         boolean inAutoAimZone = AutoAim.isInArea(pose.x(), pose.y());
-        telemetry.addData("autoAim", (gamepad1.right_trigger > 0.5 && inAutoAimZone) ? String.format(Locale.US, "ACTIVE (Target: %.2f°)", Math.toDegrees(AutoAim.getInterpolatedHeadingRadians(pose.x(), pose.y()))) : (inAutoAimZone ? "READY (Hold RT)" : "OUT OF ZONE"));
+        if (inAutoAimZone) {
+            double baseAutoRpm = AutoAim.getInterpolatedRpm(pose.x(), pose.y());
+            double finalAutoRpm = baseAutoRpm + manualOffset;
+            double autoHeadingDeg = Math.toDegrees(AutoAim.getInterpolatedHeadingRadians(pose.x(), pose.y()));
+            if (gamepad1.right_trigger > 0.5) {
+                telemetry.addData("autoAim", String.format(Locale.US, "ACTIVE (Target: %.2f°, AutoRPM: %.0f [Base: %.0f%s])", autoHeadingDeg, finalAutoRpm, baseAutoRpm, offsetStr));
+            } else {
+                telemetry.addData("autoAim", String.format(Locale.US, "READY (Hold RT -> AutoRPM: %.0f [Base: %.0f%s])", finalAutoRpm, baseAutoRpm, offsetStr));
+            }
+        } else {
+            telemetry.addData("autoAim", "OUT OF ZONE");
+        }
         telemetry.addData("posLock", follower.holding() ? String.format(Locale.US, "X: %.2f, Y: %.2f", pose.x(), pose.y()) : "OFF");
         telemetry.addData("targetHeading", String.format(Locale.US, "%.2f°", Math.toDegrees(targetHeading)));
         telemetry.addData("velocity", String.format(Locale.US, "VX: %.2f, VY: %.2f, W: %.2f°/s", velocity.vx, velocity.vy, Math.toDegrees(velocity.omega)));
