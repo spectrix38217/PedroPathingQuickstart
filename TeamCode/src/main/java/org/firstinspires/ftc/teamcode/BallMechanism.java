@@ -17,16 +17,17 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  * - "feeder" (CRServo in continuous mode for feeding shooter)
  * - "transfer" (DcMotor for intake & outtake transfer)
  * - "shooter" (DcMotorEx with encoder for high-speed shooter flywheel control)
+ * - "shooter2" (DcMotorEx dual motor on Expansion Hub 2 port 1 running at same power without encoder)
  */
 @SuppressWarnings("unused")
 public class BallMechanism {
 
     public enum State {
-        IDLE,           // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ 0, Stopper CLOSED (0.22)
-        INTAKE,         // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ 0.8, Stopper CLOSED (0.22)
-        INTAKE_REVERSE, // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.22)
-        OUTTAKE,        // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.22)
-        SHOOTING        // Shooter @ 5200 RPM, Stopper OPEN (0.5) when at speed, Feeder @ -1.0
+        IDLE,           // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ 0, Stopper CLOSED (0.3)
+        INTAKE,         // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ 0.7, Stopper CLOSED (0.3)
+        INTAKE_REVERSE, // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.3)
+        OUTTAKE,        // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.3)
+        SHOOTING        // Shooter @ 4250 RPM target, Stopper OPEN (0.5) when at speed, Feeder @ -0.6, Transfer @ 1.0
     }
 
     private final Servo barLeft;
@@ -35,6 +36,7 @@ public class BallMechanism {
     private final CRServo feeder;
     private final DcMotor transfer;
     private final DcMotorEx shooter;
+    private final DcMotorEx shooter2;
     private final RgbLight rgbLight;
 
     private State currentState = State.IDLE;
@@ -77,6 +79,7 @@ public class BallMechanism {
         feeder = hardwareMap.get(CRServo.class, Constants.Servos.FEEDER_NAME);
         transfer = hardwareMap.get(DcMotor.class, Constants.Motors.TRANSFER_NAME);
         shooter = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER_NAME);
+        shooter2 = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER2_NAME);
         
         rgbLight = new RgbLight(hardwareMap);
 
@@ -85,6 +88,8 @@ public class BallMechanism {
         // RUN_WITHOUT_ENCODER allows custom software PI loop to control raw motor PWM without Control Hub firmware conflict
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off
+        shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
         // Initialize to neutral/idle state with stopper CLOSED by default
         barUp();
@@ -93,9 +98,8 @@ public class BallMechanism {
     }
 
     /**
-     * Bar Up (Neutral position): Sets both barLeft and barRight servos to 0.5.
-     * Bar Up (Resting / Default position): Sets both barLeft and barRight servos to Up position (+0.417 offset).
-     * Applies BAR_RIGHT_TRIM (-0.02) to barRight.
+     * Bar Up (Resting / Default position): Sets both barLeft and barRight servos to Up position (+0.5 offset).
+     * Applies BAR_RIGHT_TRIM (-0.022) to barRight.
      */
     public void barUp() {
         double rightPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS + Constants.Servos.BAR_UP_OFFSET + Constants.Servos.BAR_RIGHT_TRIM));
@@ -106,7 +110,7 @@ public class BallMechanism {
     }
 
     /**
-     * Bar Down: Lowers bar to release balls from flowers (-0.433 offset).
+     * Bar Down: Lowers bar to release balls from flowers (-0.41 offset).
      * Servos move in opposite directions due to mirrored mounting:
      * - barRight = 0.5 + BAR_DOWN_OFFSET + BAR_RIGHT_TRIM
      * - barLeft  = 0.5 - BAR_DOWN_OFFSET
@@ -127,7 +131,7 @@ public class BallMechanism {
     }
 
     /**
-     * Closes the stopper servo to position 0.22 (blocks balls by default).
+     * Closes the stopper servo to position 0.3 (blocks balls by default).
      */
     public void closeStopper() {
         stopper.setPosition(Constants.Servos.STOPPER_CLOSED_POS);
@@ -281,6 +285,7 @@ public class BallMechanism {
         shooterPower = 0.0;
         integralRpmError = 0.0;
         shooter.setPower(0.0);
+        shooter2.setPower(0.0);
         closeStopper();
     }
 
@@ -336,7 +341,7 @@ public class BallMechanism {
                     openStopper();
                     feeder.setPower(Constants.Servos.FEEDER_SHOOT_POWER);
 
-                    // Wait 0.5s after starting feeder before turning on transfer intake wheels
+                    // Start transfer intake wheels after transfer delay (SHOOTER_TRANSFER_DELAY_SEC)
                     if (feederTimer.seconds() >= Constants.Motors.SHOOTER_TRANSFER_DELAY_SEC) {
                         transfer.setPower(Constants.Motors.TRANSFER_SHOOTING_POWER);
                     } else {
@@ -402,6 +407,7 @@ public class BallMechanism {
             lastShooterRpm = 0.0;
             pidTimer.reset();
             shooter.setPower(0.0);
+            shooter2.setPower(0.0);
             return;
         }
 
@@ -435,11 +441,11 @@ public class BallMechanism {
         // Proportional output
         double pOutput = rpmError * Constants.ShooterTuning.shooterP;
 
-        // Integral accumulation with anti-windup clamping
-        if (Math.abs(rpmError) < 400.0) {
+        // Integral accumulation with anti-windup clamping (tighter 250 RPM error window for dual motors)
+        if (Math.abs(rpmError) < 250.0) {
             integralRpmError += rpmError * dt;
             // Anti-windup cap on integral error
-            double maxIntegralOutput = 0.25; // 25% max power cap for integral
+            double maxIntegralOutput = 0.15; // 15% max power cap for integral
             if (Constants.ShooterTuning.shooterI > 0) {
                 double maxIntegralError = maxIntegralOutput / Constants.ShooterTuning.shooterI;
                 integralRpmError = Math.min(maxIntegralError, Math.max(-maxIntegralError, integralRpmError));
@@ -492,9 +498,10 @@ public class BallMechanism {
                 }
             }
             
-            // Detect Overshoot (Relaxed boundary to prevent artificial penalization during initial spool-up)
-            if (!inRecovery && currentShooterRpm > targetShooterRpm + 150.0) {
+            // Detect Overshoot (Tighter boundary matching SHOOTER_RPM_TOLERANCE for dual motors)
+            if (!inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE) {
                 Constants.ShooterTuning.shooterP = Math.max(0.0001, Constants.ShooterTuning.shooterP - 0.00002);
+                Constants.ShooterTuning.shooterD += 0.000001; // Increase derivative damping on overshoot
             }
         }
 
@@ -503,6 +510,7 @@ public class BallMechanism {
         shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
         shooter.setPower(shooterPower);
+        shooter2.setPower(shooterPower);
     }
 
     // Getters for telemetry and state monitoring

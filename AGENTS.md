@@ -25,11 +25,11 @@ This document records the established architectural patterns, hardware configura
    - **Stationary Position & Heading Lock (Defense Resistance)**: When the driver is not steering (`|left_stick_y| <= 0.05`, `|left_stick_x| <= 0.05`, right stick magnitude `< 0.20`), a 350ms settling window (`SETTLING_DELAY_SEC = 0.35`) allows heavy rotational and translational momentum to coast down naturally before engaging `follower.hold(targetPositionPose)` to hold both position $(X, Y)$ and heading ($\theta$) against defense/pushing.
    - **Subsystem Encapsulation & State Machine**: Non-drivetrain mechanism hardware is encapsulated in `BallMechanism.java`, governed by an internal state machine (`IDLE`, `INTAKE`, `OUTTAKE`, `SHOOTING`).
    - **Intake Toggle State**: `X` button toggles `INTAKE` mode ON and OFF. Driving the robot does not affect intake state. Outtaking (`L1`) or Shooting (`R1`) interrupts and turns off intake mode.
-   - **Voltage-Compensated PIDF Flywheel Control**: High-speed flywheel velocity is monitored via encoder feedback (`shooter.getVelocity()`) in `RUN_WITHOUT_ENCODER` mode to avoid REV Control Hub firmware PID conflicts. Raw RPM is smoothed using an exponential low-pass filter ($\alpha = 0.25$) and calculated using real delta-time ($\Delta t$) updates (`updateShooterSpeed()`). Feedforward power scales dynamically with battery voltage ($\text{Power}_{FF} = [\text{TargetRPM} \times F_{\text{coeff}}] \times [12.0\text{V} / V_{\text{battery}}]$), while Proportional, Anti-Windup Integral, and Derivative-on-Measurement ($- \frac{d\text{RPM}}{dt} \times D$) terms damp overshoot and instantly boost power during recovery drops.
-   - **Shooter Speed Adjustment**: `adjustShooterRpm(±50.0)` dynamically tunes target RPM (target shooting RPM when shooting, or target idle RPM when idle). Default shooting target is `4350.0` RPM.
-   - **Staged Feed Shooting & Delayed Intake Sequence**: When shooting (`R1`), the flywheel ramps to target velocity. Once within the **150 RPM** tolerance window (`SHOOTER_RPM_TOLERANCE = 150.0`) or a 0.8s recovery timeout (`SHOOTER_RAMP_TIMEOUT_SEC = 0.8`) expires:
-     1. The stopper servo OPENS ($0.5$) and the feeder CRServo starts feeding immediately (power `-0.5`).
-     2. The transfer intake motor waits **0.1 seconds** (`SHOOTER_TRANSFER_DELAY_SEC = 0.1`) before turning on to allow the feeder to clear initial balls smoothly without jam.
+   - **Voltage-Compensated PIDF Flywheel Control**: Dual-motor flywheel velocity is monitored via primary encoder feedback (`shooter.getVelocity()`) in `RUN_WITHOUT_ENCODER` mode to avoid REV Control Hub firmware PID conflicts. Raw RPM is smoothed using an exponential low-pass filter ($\alpha = 0.35$) for low-latency feedback (~12ms) and calculated using real delta-time ($\Delta t$) updates (`updateShooterSpeed()`). Feedforward power scales dynamically with battery voltage ($\text{Power}_{FF} = [\text{TargetRPM} \times F_{\text{coeff}}] \times [12.0\text{V} / V_{\text{battery}}]$), while Proportional ($P = 0.00040$), Anti-Windup Integral ($I = 0.00005$, clamped to 15%), and Derivative-on-Measurement ($D = 0.000045$, $- \frac{d\text{RPM}}{dt} \times D$) damp dual-motor overshoot and instantly boost power during recovery drops.
+   - **Shooter Speed Adjustment**: `adjustShooterRpm(±50.0)` dynamically tunes target RPM (target shooting RPM when shooting, or target idle RPM when idle). Default shooting target is `4250.0` RPM.
+   - **Staged Feed Shooting & Delayed Intake Sequence**: When shooting (`R1`), the flywheel ramps to target velocity. Once within the **80 RPM** tolerance window (`SHOOTER_RPM_TOLERANCE = 80.0`) or a 0.8s recovery timeout (`SHOOTER_RAMP_TIMEOUT_SEC = 0.8`) expires:
+     1. The stopper servo OPENS ($0.5$) and the feeder CRServo starts feeding immediately (power `-0.6`).
+     2. The transfer intake motor starts after delay (`SHOOTER_TRANSFER_DELAY_SEC = 0.0`s) before turning on to allow the feeder to clear initial balls smoothly without jam.
    - **Force-Feed Override**: Holding **Right Bumper (`R1`) + B Button** activates force-feed override (`setForceFeedOverride(true)`), forcing the stopper to open and feeder/transfer to run continuously regardless of current flywheel RPM.
    - **Adaptive PID & Persistence**: The system continuously tracks inter-shot recovery times and RPM drop magnitude. If a drop is too deep, the `D` gain increases automatically. If recovery is fast, `P` gain increases to tighten the loop, but relaxes if overshoot occurs. These dynamic `P`, `I`, `D`, and `FF` values are persisted to `/sdcard/FIRST/shooter_tuning.txt` and reloaded on startup.
    - **Asynchronous CSV Logging & Live Gamepad 2 Tuning**: When `ENABLE_ADAPTIVE_TUNING = true`, `ShooterLogger.java` pushes loop telemetry (RPM, power, voltage, state, PIDF values) to a thread-safe `ArrayBlockingQueue` and writes to `/sdcard/FIRST/shooter_logs/` via a background thread (0ms main loop overhead). Operators can tune PIDF gains live on Gamepad 2 (`X` for P, `Y` for I, `A` for D, `B` for FF, and D-Pad Up/Down to adjust values).
@@ -67,15 +67,16 @@ This document records the established architectural patterns, hardware configura
 
 ### Mechanism Hardware Mappings (`BallMechanism`)
 - **Flower Release Servos**:
-  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.439`)
-  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, Up offset: `+0.417`, Down offset: `-0.439`, right arm trim: `-0.025`)
+  - `barLeft` — Servo (Hardware map name: `"barLeft"`, neutral: `0.5`, Up offset: `+0.5`, Down offset: `-0.41`)
+  - `barRight` — Servo (Hardware map name: `"barRight"`, neutral: `0.5`, Up offset: `+0.5`, Down offset: `-0.41`, right arm trim: `-0.022`)
 - **Stopper Servo**:
   - `stopper` — Servo (Hardware map name: `"stopper"`, open: `0.5`, closed: `0.3` by default; opens automatically during `SHOOTING` when flywheel is at speed or override is active)
 - **Feeder, Transfer & Shooter**:
-  - `feeder` — Continuous Rotation Servo (Hardware map name: `"feeders"`, shoot power: `-0.45`, hold: `0.0`)
-  - `transfer` — Motor (Hardware map name: `"transfer"`, intake power: `0.7`, shooting power: `0.4`, outtake: `-0.6`, zero power behavior: `BRAKE`)
+  - `feeder` — Continuous Rotation Servo (Hardware map name: `"feeder"`, shoot power: `-0.6`, hold: `0.0`)
+  - `transfer` — Motor (Hardware map name: `"transfer"`, intake power: `0.7`, shooting power: `1.0`, outtake: `-0.6`, zero power behavior: `BRAKE`)
 - **Shooter Flywheel**:
-  - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5500.0` RPM, idle speed: `2500.0` RPM, target shooting speed: `4350.0` RPM, zero power behavior: `FLOAT`)
+  - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5600.0` RPM, idle speed: `2500.0` RPM, target shooting speed: `4250.0` RPM, zero power behavior: `FLOAT`)
+  - `shooter2` — `DcMotorEx` dual motor on Expansion Hub 2 port 1 (Hardware map name: `"shooter2"`, runs synchronously at same power output as `shooter` without encoder cable)
 - **RGB Indicator Light (`RgbLight`)**:
   - `light` — Servo (Hardware map name: `"light"`, PWM range: `500` to `2500`µs). Controlled via `RgbLight.java` class. Default color is Purple (`0.700` / `1900`µs). In TeleOp, changes to Cyan (`0.550` / `1600`µs) ONLY when inside the Auto Aim zone (shooting or not), Purple otherwise. In Autonomous, light is Cyan while shooting regardless of position, Purple otherwise. Cycles Purple and Cyan at 0.5s intervals upon completion of Autonomous OpModes.
 
@@ -106,11 +107,11 @@ This document records the established architectural patterns, hardware configura
 | **Left Trigger (`L2`)**                                  | Analog Slow Driving Speed (scales max speed down to `slowModeMultiplier`) |
 | **Left Trigger (`L2`) + D-Pad Up / Down**                | Adjusts `slowModeMultiplier` in steps of `0.1` (clamped between `0.1` and `1.0`) |
 | **Left Trigger (`L2`) + D-Pad Left / Right**             | Adjusts target shooter RPM down/up in steps of `50` RPM (modifies shooting RPM when shooting, or idle RPM when idle) |
-| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.417`) or Down (`barDown()`, offset `-0.439`, right arm trim `-0.025`) |
+| **Y Button (without D-Pad)**                             | BallMechanism: Toggles flower release bar Up (`barUp()`, offset `+0.5`) or Down (`barDown()`, offset `-0.41`, right arm trim `-0.022`) |
 | **X Button (without D-Pad)**                             | BallMechanism: **Toggles** `INTAKE` mode (Forward / $70\%$) ON <-> OFF |
 | **Left Bumper (`L1`) + X Button**                        | BallMechanism: **Toggles** `INTAKE_REVERSE` mode (Reverse / $-60\%$) ON <-> OFF, or reverses direction if already intaking forward |
 | **Left Bumper (`L1`) (without X or D-Pad)**              | BallMechanism: State transition to `OUTTAKE` (`transfer` motor backwards $60\%$ / `-0.6`); turns intake OFF when released |
-| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4250 RPM target, stopper OPEN $0.5$ & feeder $-0.45$ when at speed, transfer motor continuous $40\%$ after 0.1s delay); turns intake OFF when released |
+| **Right Bumper (`R1`) (without D-Pad or B)**             | BallMechanism: State transition to `SHOOTING` (shooter @ 4250 RPM target, stopper OPEN $0.5$ & feeder $-0.6$ when at speed, transfer motor continuous $100\%$ after transfer delay); turns intake OFF when released |
 | **Right Bumper (`R1`) + B Button**                        | **Force-Feed Override**: Forces stopper to open and feeder/transfer to run continuously regardless of flywheel RPM |
 | **D-Pad Up / Down / Left / Right (alone)**               | **Directional Driving**: Drives straight in field-centric direction Forward (Up), Backward (Down), Strafe Left (Left), or Strafe Right (Right) while maintaining heading lock. |
 | **Y + D-Pad Up / Down / Left / Right**                   | Saves current robot pose and heading to Slot 1 (Up), Slot 2 (Down), Slot 3 (Left), or Slot 4 (Right) |
@@ -131,7 +132,7 @@ The following files represent the **golden reference implementations** for this 
    - [SpectrixTeleOp.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/SpectrixTeleOp.java) — Golden reference for Field-Centric TeleOp, Position & Heading Lock, Analog Slow Mode, Position Save/Return, Live Gamepad 2 PIDF Tuning, Force-Feed Override, and Subsystem integration.
 
 2. **Mechanism Subsystem & Light Controller Implementation**:
-   - [BallMechanism.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BallMechanism.java) — Golden reference for non-drivetrain mechanism encapsulation (`barLeft`, `barRight`, `stopper`, `feeder`, `transfer`, `shooter`, `rgbLight`), voltage-compensated PIDF flywheel control, 0.1s transfer delay, and force-feed override logic.
+   - [BallMechanism.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/BallMechanism.java) — Golden reference for non-drivetrain mechanism encapsulation (`barLeft`, `barRight`, `stopper`, `feeder`, `transfer`, `shooter`, `shooter2`, `rgbLight`), voltage-compensated PIDF flywheel control, transfer delay config, and force-feed override logic.
    - [RgbLight.java](file:///C:/Users/spectrix/StudioProjects/PedroPathingQuickstart/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RgbLight.java) — Standalone driver class for goBILDA RGB indicator light PWM control.
 
 3. **Asynchronous Data Logger**:

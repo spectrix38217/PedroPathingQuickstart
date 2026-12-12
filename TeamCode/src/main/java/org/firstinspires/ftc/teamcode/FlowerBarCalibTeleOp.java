@@ -16,8 +16,8 @@ import java.util.Locale;
  * - D-Pad Up / Down: Increases / decreases the offset applied to 0.5 (+ offset for barRight, - offset for barLeft).
  * - D-Pad Right / Left: Increases / decreases the per-adjustment step size (default: 0.05, step +/- 0.01).
  * - Left Bumper / Right Bumper: Decreases / Increases Right Arm Trim by constant step of 0.005.
- * - A Button: Tests preset UP position (+0.417).
- * - B Button: Tests preset DOWN position (-0.45).
+ * - A Button: Tests preset UP position (+0.5).
+ * - B Button: Tests preset DOWN position (-0.41).
  * - Y Button: Resets offset back to 0.0 (servos back to 0.5).
  */
 @TeleOp(name = "Flower Bar Calibration", group = "TeleOp")
@@ -91,12 +91,12 @@ public class FlowerBarCalibTeleOp extends OpMode {
             Constants.Servos.BAR_RIGHT_TRIM = Math.min(0.25, Constants.Servos.BAR_RIGHT_TRIM + 0.005);
         }
 
-        // A Button: Preset UP Position (+0.417)
+        // A Button: Preset UP Position (+0.5)
         if (aPressed) {
             offset = Constants.Servos.BAR_UP_OFFSET;
         }
 
-        // B Button: Preset DOWN Position (-0.45)
+        // B Button: Preset DOWN Position (-0.41)
         if (bPressed) {
             offset = Constants.Servos.BAR_DOWN_OFFSET;
         }
@@ -106,7 +106,7 @@ public class FlowerBarCalibTeleOp extends OpMode {
             offset = 0.0;
         }
 
-        // Calculate control values for each servo with right trim (-0.02)
+        // Calculate control values for each servo with right trim (-0.022)
         double barRightPos = Math.min(1.0, Math.max(0.0, 0.5 + offset + Constants.Servos.BAR_RIGHT_TRIM));
         double barLeftPos = Math.min(1.0, Math.max(0.0, 0.5 - offset));
 
@@ -136,8 +136,8 @@ public class FlowerBarCalibTeleOp extends OpMode {
         telemetry.addLine("D-Pad Up / Down   : Increase / Decrease Offset by Step Size");
         telemetry.addLine("D-Pad Right / Left: Increase / Decrease Step Size (+/- 0.01)");
         telemetry.addLine("LB / RB           : Decrease / Increase Right Arm Trim (-/+ 0.005)");
-        telemetry.addLine("A Button          : Test Preset UP Position (+0.417)");
-        telemetry.addLine("B Button          : Test Preset DOWN Position (-0.45)");
+        telemetry.addLine("A Button          : Test Preset UP Position (+0.5)");
+        telemetry.addLine("B Button          : Test Preset DOWN Position (-0.41)");
         telemetry.addLine("Y Button          : Reset Offset to 0.0 (Servos to 0.5)");
         telemetry.update();
     }

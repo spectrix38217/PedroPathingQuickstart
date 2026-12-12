@@ -93,7 +93,7 @@ public class TestingTeleOp extends OpMode {
 
         // Ball Mechanism Controls (Intake Toggle Normal/Reverse, Outtake, Shooting)
         if (gamepad1.right_bumper && !dpadActive && !gamepad1.left_bumper) {
-            // Right Bumper alone: Shoot (Shooter at 5200 RPM) - turns intake off when released
+            // Right Bumper alone: Shoot (Shooter at 4250 RPM target) - turns intake off when released
             ballMechanism.startShooting();
         } else if (gamepad1.left_bumper && !gamepad1.right_bumper && !gamepad1.x) {
             // Left Bumper alone: Outtake (Transfer motor backwards -0.6) - turns intake off when released
