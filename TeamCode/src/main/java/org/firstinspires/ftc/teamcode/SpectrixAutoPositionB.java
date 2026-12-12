@@ -38,18 +38,22 @@ public class SpectrixAutoPositionB extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4250); // Set shooting RPM
+        AutoAim.load(hardwareMap.appContext);
 
         Pose startPose = new Pose(0, 56.65, 0); // Starting position for Position B
         follower.setPose(startPose);
 
-        // Path 1: Drive to shooting position: X: 42.17 in, Y: 5.27 in, Heading: 73.26°
-        Pose shootPose = new Pose(42.17, 5.27, Math.toRadians(73.26));
-        Path pathShoot = line(startPose, shootPose).linear(0, Math.toRadians(73.26));
+        // Path 1: Drive to shooting position: X: 42.17 in, Y: 5.27 in
+        double shootHeading = AutoAim.getInterpolatedHeadingRadians(42.17, 5.27);
+        double shootRpm = AutoAim.getInterpolatedRpm(42.17, 5.27);
+        ballMechanism.setTargetShootRpm(shootRpm); // Set shooting RPM
+
+        Pose shootPose = new Pose(42.17, 5.27, shootHeading);
+        Path pathShoot = line(startPose, shootPose).linear(0, shootHeading);
 
         // Path 2: Drive to intermediate pose: X: 27.64 in, Y: 41.37 in, Heading: 180°
         Pose intermediatePose = new Pose(27.64, 41.37, Math.toRadians(180));
-        Path pathIntermediate = line(shootPose, intermediatePose).linear(Math.toRadians(73.26), Math.toRadians(180));
+        Path pathIntermediate = line(shootPose, intermediatePose).linear(shootHeading, Math.toRadians(180));
 
         // Path 3: Drive to intake pose: X: 10.87 in, Y: 40.98 in, Heading: 180° at 0.4x speed
         Pose intakePose = new Pose(10.87, 40.98, Math.toRadians(180));

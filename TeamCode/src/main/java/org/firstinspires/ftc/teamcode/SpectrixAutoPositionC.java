@@ -42,18 +42,22 @@ public class SpectrixAutoPositionC extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        ballMechanism.setTargetShootRpm(4200); // Set target shooting RPM
+        AutoAim.load(hardwareMap.appContext);
 
         Pose startPose = new Pose(0, 126.26, Math.toRadians(0)); // Starting position for Position C
         follower.setPose(startPose);
 
-        // Path 1: Drive to shooting position: X: 42.40 in, Y: 118.30 in, Heading: 285.26°
-        Pose shootPose = new Pose(42.40, 118.30, Math.toRadians(285.26));
-        Path pathShoot = line(startPose, shootPose).linear(Math.toRadians(0), Math.toRadians(285.26));
+        // Path 1: Drive to shooting position: X: 42.40 in, Y: 118.30 in
+        double shootHeading = AutoAim.getInterpolatedHeadingRadians(42.40, 118.30);
+        double shootRpm = AutoAim.getInterpolatedRpm(42.40, 118.30);
+        ballMechanism.setTargetShootRpm(shootRpm); // Set target shooting RPM
+
+        Pose shootPose = new Pose(42.40, 118.30, shootHeading);
+        Path pathShoot = line(startPose, shootPose).linear(Math.toRadians(0), shootHeading);
 
         // Path 2: Drive to intermediate position: X: 42.44 in, Y: 112.00 in, Heading: 90°
         Pose intermediatePose = new Pose(42.44, 112.00, Math.toRadians(90));
-        Path pathIntermediate = line(shootPose, intermediatePose).linear(Math.toRadians(285.26), Math.toRadians(90));
+        Path pathIntermediate = line(shootPose, intermediatePose).linear(shootHeading, Math.toRadians(90));
 
         // Path 3: Drive to intake position: X: 43.19 in, Y: 118.5 in, Heading: 90° at 0.4x speed
         Pose intakePose = new Pose(43.19, 118.5, Math.toRadians(90));
@@ -64,7 +68,7 @@ public class SpectrixAutoPositionC extends LinearOpMode {
 
         // Path 6: Drive to handoff position: X: 6.61 in, Y: 106.18 in, Heading: 0°
         Pose handoffPose = new Pose(6.61, 106.18, Math.toRadians(0));
-        Path pathHandoff = line(shootPose, handoffPose).linear(Math.toRadians(285.26), Math.toRadians(0));
+        Path pathHandoff = line(shootPose, handoffPose).linear(shootHeading, Math.toRadians(0));
 
         telemetry.addData("Status", "SpectrixAuto Position C Initialized & Ready!");
         telemetry.addData("Start Pose", startPose);
@@ -110,8 +114,8 @@ public class SpectrixAutoPositionC extends LinearOpMode {
         ballMechanism.barUp();
         waitSeconds(0.5, "9/14: Raising bar");
 
-        // --- Action 9: Drive back to shooting position (42.40, 118.30) @ 285.26° ---
-        Path pathBackToShoot = line(follower.pose(), shootPose).linear(follower.pose().heading(), Math.toRadians(285.26));
+        // --- Action 9: Drive back to shooting position (42.40, 118.30) ---
+        Path pathBackToShoot = line(follower.pose(), shootPose).linear(follower.pose().heading(), shootHeading);
         followPath(pathBackToShoot, "10/14: Driving back to shooting position (42.40, 118.30)");
 
         // --- Action 10: Hold at shoot position and shoot for 4 seconds ---
