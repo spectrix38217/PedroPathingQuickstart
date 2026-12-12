@@ -81,8 +81,8 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         follower.hold(shootPose);
         waitSeconds(0.1, "Settling before shot");
 
-        // --- Action 2: Hold still and shoot for 4 seconds ---
-        shootBalls(4.0, "2/10: Shooting 4 Balls");
+        // --- Action 2: Shoot 4 balls ---
+        shootBalls(4, 4.0, "2/10: Shooting up to 4 Balls");
 
         // --- Action 3: Drive to (27.64, -15.28) @ 180° ---
         followPath(pathIntermediate, "3/10: Driving to (27.64, -15.28) @ 180°");
@@ -172,16 +172,16 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         }
     }
 
-    private void shootBalls(double durationSeconds, String stepName) {
+    private void shootBalls(int targetBalls, double timeoutSeconds, String stepName) {
         ballMechanism.startShooting();
         ElapsedTime timer = new ElapsedTime();
-        while (opModeIsActive() && timer.seconds() < durationSeconds) {
+        while (opModeIsActive() && timer.seconds() < timeoutSeconds && ballMechanism.getBallsShotCount() < targetBalls) {
             follower.update();
             ballMechanism.update();
 
             Pose pose = follower.pose();
             telemetry.addData("Step", stepName);
-            telemetry.addData("Shooting Progress", String.format(Locale.US, "%.1f / %.1f sec", timer.seconds(), durationSeconds));
+            telemetry.addData("Shooting Progress", String.format(Locale.US, "Balls: %d / %d (%.1f / %.1f sec)", ballMechanism.getBallsShotCount(), targetBalls, timer.seconds(), timeoutSeconds));
             telemetry.addData("Shooter RPM", String.format(Locale.US, "%.0f / %.0f RPM", ballMechanism.getCurrentShooterRpm(), ballMechanism.getTargetShootRpm()));
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
             telemetry.update();

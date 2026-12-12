@@ -54,7 +54,7 @@ public class TwoTipAuto extends LinearOpMode {
 
         // Path 1: Drive to shoot position 1: (50.98, 7.00)
         double shoot1Heading = AutoAim.getInterpolatedHeadingRadians(50.98, 7.00);
-        double shoot1Rpm = AutoAim.getInterpolatedRpm(50.98, 7.00) + 150.0;
+        double shoot1Rpm = AutoAim.getInterpolatedRpm(50.98, 7.00);
         ballMechanism.setTargetShootRpm(shoot1Rpm); // Set RPM for 1st shooting location
 
         Pose shootPose1 = new Pose(50.98, 7.00, shoot1Heading);
@@ -71,16 +71,16 @@ public class TwoTipAuto extends LinearOpMode {
 
         // Path 5: Drive to shoot position 2: (53.36, 123.94) through waypoint (25, 97.91) @ 270°
         Pose waypoint1 = new Pose(25, 97.91, Math.toRadians(270));
-        double shoot2Heading = AutoAim.getInterpolatedHeadingRadians(53.36, 123.94);
-        double shoot2Rpm = AutoAim.getInterpolatedRpm(53.36, 123.94) + 200.0;
-        Pose shootPose2 = new Pose(53.36, 123.94, shoot2Heading);
+        double shoot2Heading = AutoAim.getInterpolatedHeadingRadians(53.36, 127);
+        double shoot2Rpm = AutoAim.getInterpolatedRpm(53.36, 127) + 70;
+        Pose shootPose2 = new Pose(53.36, 127, shoot2Heading);
         Path pathShoot2 = through(intermediatePose1, waypoint1, shootPose2).linear(Math.toRadians(180), shoot2Heading);
 
-        // Turn pose at shoot position 2 facing 90° (held in place, no zero-length line)
+        // Turn pose near shoot position 2: (45, 115) @ 90°
         Pose turnPose = new Pose(45, 115, Math.toRadians(90));
 
         // Path 6: Drive to intake position 2: (44.96, 121.93) @ 87.3° at 0.4x speed
-        Pose intakePose2 = new Pose(44.96, 125, Math.toRadians(87.3));
+        Pose intakePose2 = new Pose(44.96, 128, Math.toRadians(87.3));
         Path pathIntake2 = line(turnPose, intakePose2).linear(Math.toRadians(90), Math.toRadians(87.3))
                 .with(Constants.foresightConfig.maxPathSpeed.at(0.40));
 
@@ -88,7 +88,7 @@ public class TwoTipAuto extends LinearOpMode {
         Pose barRaisePose2 = new Pose(45, 115, Math.toRadians(90));
 
         // Path 8: Drive to handoff position: (6.7, 84.81) @ 0°
-        Pose handoffPose = new Pose(6.7, 89.81, Math.toRadians(0));
+        Pose handoffPose = new Pose(6.7, 94, Math.toRadians(0));
         Path pathHandoff = line(shootPose2, handoffPose).linear(shoot2Heading, Math.toRadians(0));
 
         telemetry.addData("Status", "2tipAuto Initialized & Ready!");
@@ -102,10 +102,10 @@ public class TwoTipAuto extends LinearOpMode {
         // --- Action 1: Drive to shoot position 1 (50.98, 7.00) @ 91.19° ---
         followPath(pathShoot1, "1/16: Driving to Shoot Position 1 (50.98, 7.00)");
 
-        // --- Action 2: Shoot for 3.5 seconds ---
+        // --- Action 2: Shoot 4 balls ---
         follower.hold(shootPose1);
         waitSeconds(0.1, "Settling before first shot");
-        shootBalls(3.5, "2/16: Shooting for 3.5 seconds");
+        shootBalls(4, 5.0, "2/16: Shooting up to 4 balls");
 
         // --- Action 3: Drive to intermediate position 1 (21.69, 43.26) @ 180° ---
         followPath(pathIntermediate1, "3/16: Driving to Intermediate 1 (21.69, 43.26)");
@@ -114,7 +114,7 @@ public class TwoTipAuto extends LinearOpMode {
         follower.hold(intermediatePose1);
         ballMechanism.barDown();
         ballMechanism.startIntake();
-        waitSeconds(0.5, "4/16: Lowering bar & starting intake");
+        waitSeconds(0.3, "4/16: Lowering bar & starting intake");
 
         // --- Action 5: Drive to intake position 1 (11.22, 43.26) @ 179.39° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake1, "5/16: Driving to Intake 1 (11.22, 43.26) at 0.4x speed", 0.7);
@@ -132,16 +132,16 @@ public class TwoTipAuto extends LinearOpMode {
         ballMechanism.setTargetShootRpm(shoot2Rpm); // Set RPM for 2nd shooting location
         followPath(pathShoot2, "8/16: Driving to Shoot Position 2 (57.36, 123.94) via Waypoint (25, 97.91)");
 
-        // --- Action 9: Shoot for 3.5 seconds ---
+        // --- Action 9: Shoot 4 balls ---
         follower.hold(shootPose2);
         waitSeconds(0.1, "Settling before second shot");
-        shootBalls(3.5, "9/16: Shooting for 3.5 seconds");
+        shootBalls(4, 5.0, "9/16: Shooting up to 4 balls");
 
         // --- Action 10: Turn in place to heading 90°, hold 0.5s, lower bar, and start intake ---
         follower.hold(turnPose);
         ballMechanism.barDown();
         ballMechanism.startIntake();
-        waitSeconds(0.5, "10/16: Turning to 90°, lowering bar & starting intake");
+        waitSeconds(0.3, "10/16: Turning to 90°, lowering bar & starting intake");
 
         // --- Action 11: Drive to intake position 2 (44.96, 121.93) @ 87.3° at 0.4x speed (with 1.0s timeout if blocked) ---
         followPathWithTimeout(pathIntake2, "11/17: Driving to Intake 2 (44.96, 121.93) at 0.4x speed", 0.7);
@@ -160,10 +160,10 @@ public class TwoTipAuto extends LinearOpMode {
         Path pathBackToShoot2 = line(follower.pose(), shootPose2).linear(follower.pose().heading(), shoot2Heading);
         followPath(pathBackToShoot2, "14/17: Returning to Shoot Position 2 (57.36, 123.94)");
 
-        // --- Action 15: Shoot for 3.5 seconds ---
+        // --- Action 15: Shoot 4 balls ---
         follower.hold(shootPose2);
         waitSeconds(0.1, "Settling before third shot");
-        shootBalls(3.5, "15/17: Shooting for 3.5 seconds");
+        shootBalls(4, 5.0, "15/17: Shooting up to 4 balls");
 
         // --- Action 16: Drive to handoff position (6.7, 84.81) @ 0° ---
         followPathWithTimeout(pathHandoff, "16/17: Driving to Handoff Position (6.7, 84.81)", 1.5);
@@ -183,7 +183,7 @@ public class TwoTipAuto extends LinearOpMode {
         // Preserve end pose for TeleOp handoff (add offset to counter drift ONLY if it was still moving)
         Pose actualPose = follower.pose();
         double xOffset = wasMoving ? -0.15 : 0.0;
-        double yOffset = wasMoving ? -5.5 : 0.0;
+        double yOffset = wasMoving ? -4.0 : 0.0;
         Pose finalPose = new Pose(actualPose.x() + xOffset, actualPose.y() + yOffset, actualPose.heading());
         OpModeStorage.autonomousEndPose = finalPose;
         SpectrixTeleOp.startingPose = finalPose;
@@ -240,20 +240,21 @@ public class TwoTipAuto extends LinearOpMode {
         }
     }
 
-    private void shootBalls(double durationSeconds, String stepName) {
+    private void shootBalls(int targetBalls, double timeoutSeconds, String stepName) {
         ballMechanism.startShooting();
         ElapsedTime timer = new ElapsedTime();
-        while (opModeIsActive() && timer.seconds() < durationSeconds) {
+        while (opModeIsActive() && timer.seconds() < timeoutSeconds && ballMechanism.getBallsShotCount() < targetBalls) {
             follower.update();
             ballMechanism.update();
 
             Pose pose = follower.pose();
             telemetry.addData("Step", stepName);
-            telemetry.addData("Shooting Progress", String.format(Locale.US, "%.1f / %.1f sec", timer.seconds(), durationSeconds));
+            telemetry.addData("Shooting Progress", String.format(Locale.US, "Balls: %d / %d (%.1f / %.1f sec)", ballMechanism.getBallsShotCount(), targetBalls, timer.seconds(), timeoutSeconds));
             telemetry.addData("Shooter RPM", String.format(Locale.US, "%.0f / %.0f RPM", ballMechanism.getCurrentShooterRpm(), ballMechanism.getTargetShootRpm()));
             telemetry.addData("Position", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
             telemetry.update();
         }
+        // Force the mechanism back to idle once all balls are shot or timeout hits
         ballMechanism.idle();
     }
 

@@ -64,6 +64,7 @@ public class BallMechanism {
     private double lastDropRpm = 0.0;
     private double lastRecoveryTimeSec = 0.0;
     private double lastInterShotIntervalSec = 0.0;
+    private int ballsShotCount = 0;
     
     private boolean inRecovery = false;
     private double tContact = 0.0;
@@ -215,6 +216,7 @@ public class BallMechanism {
             shootingTimer.reset();
             inRecovery = false;
             tContact = 0.0;
+            ballsShotCount = 0;
             
             if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING) {
                 closeLogger();
@@ -491,13 +493,14 @@ public class BallMechanism {
 
         shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
-        // --- ADAPTIVE TUNING LOGIC ---
-        if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING && currentState == State.SHOOTING) {
+        // --- SHOT DETECTION & ADAPTIVE TUNING LOGIC ---
+        if (currentState == State.SHOOTING) {
             double sysTime = System.currentTimeMillis() / 1000.0;
             
             // Detect Ball Contact (Lowered threshold for 25T/35T gearing)
             if (!inRecovery && dRpm < -500.0 && rpmError > 50.0) {
                 inRecovery = true;
+                ballsShotCount++;
                 if (tContact > 0) {
                     tLastContact = tContact;
                     lastInterShotIntervalSec = sysTime - tLastContact;
@@ -518,20 +521,22 @@ public class BallMechanism {
                 lastDropRpm = targetShooterRpm - rpmMin;
                 
                 // Adaptive Tuning rules
-                // 1. Dynamic Derivative Kick for deep drops
-                if (lastDropRpm > 100.0) {
-                    Constants.ShooterTuning.shooterD += 0.000002;
-                }
-                
-                // 2. Proportional Recovery Adapt
-                if (lastInterShotIntervalSec > 0 && lastRecoveryTimeSec > 0.8 * lastInterShotIntervalSec) {
-                    Constants.ShooterTuning.shooterP += 0.00001;
+                if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING) {
+                    // 1. Dynamic Derivative Kick for deep drops
+                    if (lastDropRpm > 100.0) {
+                        Constants.ShooterTuning.shooterD += 0.000002;
+                    }
+                    
+                    // 2. Proportional Recovery Adapt
+                    if (lastInterShotIntervalSec > 0 && lastRecoveryTimeSec > 0.8 * lastInterShotIntervalSec) {
+                        Constants.ShooterTuning.shooterP += 0.00001;
+                    }
                 }
             }
             
             // Detect Overshoot (Tighter boundary matching SHOOTER_RPM_TOLERANCE for dual motors)
             // Ensure target RPM hasn't dropped recently, which would create a fake overshoot calculation
-            if (!inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE && targetPower > 0.0 && targetShooterRpm >= lastRpmTarget - 20.0) {
+            if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING && !inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE && targetPower > 0.0 && targetShooterRpm >= lastRpmTarget - 20.0) {
                 Constants.ShooterTuning.shooterP = Math.max(0.0001, Constants.ShooterTuning.shooterP - 0.00002);
                 Constants.ShooterTuning.shooterD = Math.min(0.00015, Constants.ShooterTuning.shooterD + 0.000001); // Increase derivative damping on overshoot
             }
@@ -580,6 +585,10 @@ public class BallMechanism {
 
     public double getTargetShooterRpm() {
         return targetShooterRpm;
+    }
+
+    public int getBallsShotCount() {
+        return ballsShotCount;
     }
 
     public double getLastDropRpm() {
