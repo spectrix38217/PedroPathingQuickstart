@@ -329,9 +329,14 @@ public class BallMechanism {
                 setShooterSpeed(activeShootRpm);
 
                 double absRpmError = Math.abs(currentShooterRpm - activeShootRpm);
+                
+                // Wait until the RPM physically hits the target at least once for optimal first-ball kinetic energy
+                if (!initialRampUpCompleted && currentShooterRpm >= activeShootRpm - 15.0) {
+                    initialRampUpCompleted = true;
+                }
 
-                // Check if flywheel is in target speed window
-                boolean atSpeed = (absRpmError <= Constants.Motors.SHOOTER_RPM_TOLERANCE);
+                // Check if flywheel is in target speed window AND has completed the initial spool up
+                boolean atSpeed = (absRpmError <= Constants.Motors.SHOOTER_RPM_TOLERANCE) && initialRampUpCompleted;
 
                 if (!feederReady) {
                     double timeSincePause = shootingTimer.seconds();
@@ -446,14 +451,14 @@ public class BallMechanism {
         double voltageScale = (batteryVoltage > 8.0) ? (12.0 / batteryVoltage) : 1.0;
         double ffPower = (targetShooterRpm * Constants.ShooterTuning.shooterFF) * voltageScale;
 
-        // Proportional output
+        // Proportional output (direct active RPM error correction)
         double pOutput = rpmError * Constants.ShooterTuning.shooterP;
 
-        // Integral accumulation with anti-windup clamping (tighter 250 RPM error window for dual motors)
-        if (Math.abs(rpmError) < 250.0) {
+        // Active Closed-Loop Velocity Integrator (drives steady-state RPM error directly to 0 RPM)
+        if (Math.abs(rpmError) < 800.0) {
             integralRpmError += rpmError * dt;
-            // Anti-windup cap on integral error
-            double maxIntegralOutput = 0.15; // 15% max power cap for integral
+            // Anti-windup cap on integral error (allows up to 45% power adjustment to maintain exact target RPM)
+            double maxIntegralOutput = 0.45;
             if (Constants.ShooterTuning.shooterI > 0) {
                 double maxIntegralError = maxIntegralOutput / Constants.ShooterTuning.shooterI;
                 integralRpmError = Math.min(maxIntegralError, Math.max(-maxIntegralError, integralRpmError));
@@ -467,6 +472,10 @@ public class BallMechanism {
         double dRpm = (currentShooterRpm - lastShooterRpm) / dt;
         double dOutput = -dRpm * Constants.ShooterTuning.shooterD;
         lastShooterRpm = currentShooterRpm;
+
+        // Sum PIDF outputs and clamp motor power between 0.0 and 1.0
+        double targetPower = ffPower + pOutput + iOutput + dOutput;
+        shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
         // --- ADAPTIVE TUNING LOGIC ---
         if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING && currentState == State.SHOOTING) {
@@ -507,15 +516,11 @@ public class BallMechanism {
             }
             
             // Detect Overshoot (Tighter boundary matching SHOOTER_RPM_TOLERANCE for dual motors)
-            if (!inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE) {
+            if (!inRecovery && currentShooterRpm > targetShooterRpm + Constants.Motors.SHOOTER_RPM_TOLERANCE && targetPower > 0.0) {
                 Constants.ShooterTuning.shooterP = Math.max(0.0001, Constants.ShooterTuning.shooterP - 0.00002);
-                Constants.ShooterTuning.shooterD += 0.000001; // Increase derivative damping on overshoot
+                Constants.ShooterTuning.shooterD = Math.min(0.00015, Constants.ShooterTuning.shooterD + 0.000001); // Increase derivative damping on overshoot
             }
         }
-
-        // Sum PIDF outputs and clamp motor power between 0.0 and 1.0
-        double targetPower = ffPower + pOutput + iOutput + dOutput;
-        shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
         shooter.setPower(shooterPower);
         shooter2.setPower(shooterPower);
