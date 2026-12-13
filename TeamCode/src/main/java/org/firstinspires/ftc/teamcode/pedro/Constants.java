@@ -127,7 +127,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
 
         // Shooter Motor & Velocity Config
         public static double SHOOTER_MAX_RPM = 5200.0;      // Physical dual-motor max RPM baseline at full 12-14V battery voltage
-        public static double SHOOTER_IDLE_RPM = 3000.0;     // Predefined idle speed
+        public static double SHOOTER_IDLE_RPM = 4000.0;     // Predefined idle speed
         public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed
         public static double SHOOTER_RPM_TOLERANCE = 80.0;  // RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.5; // Maximum wait time before forced feed
