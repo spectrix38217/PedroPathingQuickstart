@@ -497,8 +497,8 @@ public class BallMechanism {
         if (currentState == State.SHOOTING) {
             double sysTime = System.currentTimeMillis() / 1000.0;
             
-            // Detect Ball Contact (Lowered threshold for 25T/35T gearing)
-            if (!inRecovery && dRpm < -500.0 && rpmError > 50.0) {
+            // Detect Ball Contact (Lowered threshold, removed rpmError > 50 to catch high-RPM dips, added 0.2s debounce)
+            if (!inRecovery && dRpm < -250.0 && (sysTime - tContact > 0.2)) {
                 inRecovery = true;
                 ballsShotCount++;
                 if (tContact > 0) {
