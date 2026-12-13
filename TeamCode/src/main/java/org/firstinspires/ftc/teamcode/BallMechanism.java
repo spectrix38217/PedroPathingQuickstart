@@ -70,6 +70,7 @@ public class BallMechanism {
     private double tContact = 0.0;
     private double tLastContact = 0.0;
     private double rpmMin = 0.0;
+    private double peakRpm = 0.0;
 
     public BallMechanism(HardwareMap hardwareMap) {
         Constants.ShooterTuning.load();
@@ -217,6 +218,7 @@ public class BallMechanism {
             inRecovery = false;
             tContact = 0.0;
             ballsShotCount = 0;
+            peakRpm = 0.0;
             
             if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING) {
                 closeLogger();
@@ -337,9 +339,11 @@ public class BallMechanism {
                     initialRampUpCompleted = true;
                 }
 
-                // Check if flywheel is in target speed window (allows up to +200 RPM overshoot before delaying)
-                boolean atSpeed = (currentShooterRpm >= activeShootRpm - Constants.Motors.SHOOTER_RPM_TOLERANCE) 
-                               && (currentShooterRpm <= activeShootRpm + 200.0);
+                // Allow a 200 RPM buffer for subsequent shots in a continuous sequence, while keeping initial shot strict
+                // Widened upper bound to +300 RPM to prevent the feeder from stuttering when the dual motors wildly overshoot during recovery!
+                double lowerBoundTolerance = feederReady ? 200.0 : Constants.Motors.SHOOTER_RPM_TOLERANCE;
+                boolean atSpeed = (currentShooterRpm >= activeShootRpm - lowerBoundTolerance) 
+                               && (currentShooterRpm <= activeShootRpm + 300.0);
 
                 if (!feederReady) {
                     double timeSincePause = shootingTimer.seconds();
@@ -354,7 +358,10 @@ public class BallMechanism {
                     }
                 }
 
-                if (feederReady || forceFeedOverride) {
+                // If continuous shooting, dynamically pause feeder if RPM drops outside the 200 RPM buffer!
+                boolean shouldFeed = forceFeedOverride || (feederReady && atSpeed);
+
+                if (shouldFeed) {
                     // Flywheel at speed or override: OPEN stopper FIRST and start feeder immediately!
                     openStopper();
                     feeder.setPower(Constants.Servos.FEEDER_SHOOT_POWER);
@@ -366,7 +373,7 @@ public class BallMechanism {
                         transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
                     }
                 } else {
-                    // Waiting for INITIAL ramp up to target speed
+                    // Waiting for ramp up to target speed
                     closeStopper();
                     feeder.setPower(Constants.Servos.FEEDER_HOLD_POWER);
                     transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
@@ -486,8 +493,8 @@ public class BallMechanism {
         // Sum PIDF outputs and clamp motor power between 0.0 and 1.0
         double targetPower = ffPower + pOutput + iOutput + dOutput;
 
-        // Bang-Bang spool up: force 100% power if we are spooling up and still more than 150 RPM away
-        if (!initialRampUpCompleted && rpmError > 150.0) {
+        // Bang-Bang spool up: force 100% power if we are spooling up and still more than 300 RPM away
+        if (!initialRampUpCompleted && rpmError > 300.0) {
             targetPower = 1.0;
         }
 
@@ -497,8 +504,13 @@ public class BallMechanism {
         if (currentState == State.SHOOTING) {
             double sysTime = System.currentTimeMillis() / 1000.0;
             
-            // Detect Ball Contact (Lowered threshold, removed rpmError > 50 to catch high-RPM dips, added 0.2s debounce)
-            if (!inRecovery && dRpm < -250.0 && (sysTime - tContact > 0.2)) {
+            // Track the highest RPM reached before a dip
+            if (!inRecovery && currentShooterRpm > peakRpm) {
+                peakRpm = currentShooterRpm;
+            }
+            
+            // Detect Ball Contact (for adaptive tuning only)
+            if (!inRecovery && (feederReady || forceFeedOverride) && (peakRpm - currentShooterRpm > 60.0) && dRpm < -100.0 && (sysTime - tContact > 0.2)) {
                 inRecovery = true;
                 ballsShotCount++;
                 if (tContact > 0) {
@@ -514,9 +526,10 @@ public class BallMechanism {
                 rpmMin = currentShooterRpm;
             }
             
-            // Detect Recovery Complete
+            // Detect Recovery Complete (when we get back near target)
             if (inRecovery && Math.abs(rpmError) <= Constants.Motors.SHOOTER_RPM_TOLERANCE) {
                 inRecovery = false;
+                peakRpm = currentShooterRpm; // Reset peak for next shot
                 lastRecoveryTimeSec = sysTime - tContact;
                 lastDropRpm = targetShooterRpm - rpmMin;
                 

@@ -108,7 +108,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double STOPPER_CLOSED_POS = 0.3;
 
         // Feeder CRServo Power Levels (-1.0 to 1.0)
-        public static double FEEDER_SHOOT_POWER = -0.8; // Constant slower speed for better consistency
+        public static double FEEDER_SHOOT_POWER = -1; // Constant slower speed for better consistency
         public static double FEEDER_HOLD_POWER = 0.0;  // Holding position (stopped)
     }
 
@@ -120,7 +120,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
 
         // Transfer Motor Power Levels
         public static double TRANSFER_INTAKE_POWER = 0.7;   // Intake speed
-        public static double TRANSFER_SHOOTING_POWER = 0.7; // Feed speed during shooting
+        public static double TRANSFER_SHOOTING_POWER = 1; // Feed speed during shooting
         public static double TRANSFER_OUTTAKE_POWER = -0.6; // Outtake speed (negative for reverse direction)
         public static double TRANSFER_STOP_POWER = 0.0;
 
