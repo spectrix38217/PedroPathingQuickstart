@@ -365,11 +365,16 @@ public class BallMechanism {
                     // Flywheel at speed or override: OPEN stopper FIRST and start feeder immediately!
                     openStopper();
                     
-                    // Scale feeder power from MAX at full charge (~13.5V) down to MIN at 80% (~10.8V)
-                    // We calculate a ratio from 0.0 (at or below 10.8V) to 1.0 (at or above 13.5V)
-                    double voltageRatio = Math.max(0.0, Math.min(1.0, (batteryVoltage - 10.8) / (13.5 - 10.8)));
+                    // Scale feeder power from MAX at full charge down to MIN at 80% charge
+                    // We calculate a ratio from 0.0 (at or below BATTERY_LOW_VOLTAGE) to 1.0 (at or above BATTERY_FULL_VOLTAGE)
+                    double voltageRatio = Math.max(0.0, Math.min(1.0, (batteryVoltage - Constants.BATTERY_LOW_VOLTAGE) / (Constants.BATTERY_FULL_VOLTAGE - Constants.BATTERY_LOW_VOLTAGE)));
                     double dynamicFeederPower = Constants.Servos.FEEDER_SHOOT_POWER_MIN 
                             + voltageRatio * (Constants.Servos.FEEDER_SHOOT_POWER_MAX - Constants.Servos.FEEDER_SHOOT_POWER_MIN);
+                    
+                    // Explicitly clamp the final power to ensure it never exceeds the max/min bounds
+                    double lowerBound = Math.min(Constants.Servos.FEEDER_SHOOT_POWER_MAX, Constants.Servos.FEEDER_SHOOT_POWER_MIN);
+                    double upperBound = Math.max(Constants.Servos.FEEDER_SHOOT_POWER_MAX, Constants.Servos.FEEDER_SHOOT_POWER_MIN);
+                    dynamicFeederPower = Math.max(lowerBound, Math.min(upperBound, dynamicFeederPower));
                     
                     feeder.setPower(dynamicFeederPower);
 
@@ -467,7 +472,7 @@ public class BallMechanism {
         double rpmError = targetShooterRpm - currentShooterRpm;
 
         // Voltage-Compensated Feedforward (scales feedforward power up as battery voltage drops)
-        double voltageScale = (batteryVoltage > 8.0) ? (12.0 / batteryVoltage) : 1.0;
+        double voltageScale = (batteryVoltage > 8.0) ? (Constants.BATTERY_NOMINAL_VOLTAGE / batteryVoltage) : 1.0;
         double ffPower = (targetShooterRpm * Constants.ShooterTuning.shooterFF) * voltageScale;
 
         // Proportional output (direct active RPM error correction)

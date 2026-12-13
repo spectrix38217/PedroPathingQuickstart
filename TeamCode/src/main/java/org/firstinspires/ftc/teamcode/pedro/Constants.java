@@ -90,6 +90,11 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         }
 );
 
+    // Battery Voltage Constants
+    public static double BATTERY_FULL_VOLTAGE = 13.5;
+    public static double BATTERY_LOW_VOLTAGE = 10.8;
+    public static double BATTERY_NOMINAL_VOLTAGE = 12.0;
+
     // Servo Hardware Mappings & Config Constants
     public static class Servos {
         public static String BAR_LEFT_NAME = "barLeft";
