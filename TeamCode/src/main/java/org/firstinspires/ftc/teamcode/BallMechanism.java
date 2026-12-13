@@ -364,7 +364,14 @@ public class BallMechanism {
                 if (shouldFeed) {
                     // Flywheel at speed or override: OPEN stopper FIRST and start feeder immediately!
                     openStopper();
-                    feeder.setPower(Constants.Servos.FEEDER_SHOOT_POWER);
+                    
+                    // Scale feeder power from MAX at full charge (~13.5V) down to MIN at 80% (~10.8V)
+                    // We calculate a ratio from 0.0 (at or below 10.8V) to 1.0 (at or above 13.5V)
+                    double voltageRatio = Math.max(0.0, Math.min(1.0, (batteryVoltage - 10.8) / (13.5 - 10.8)));
+                    double dynamicFeederPower = Constants.Servos.FEEDER_SHOOT_POWER_MIN 
+                            + voltageRatio * (Constants.Servos.FEEDER_SHOOT_POWER_MAX - Constants.Servos.FEEDER_SHOOT_POWER_MIN);
+                    
+                    feeder.setPower(dynamicFeederPower);
 
                     // Start transfer intake wheels after transfer delay (SHOOTER_TRANSFER_DELAY_SEC)
                     if (feederTimer.seconds() >= Constants.Motors.SHOOTER_TRANSFER_DELAY_SEC) {

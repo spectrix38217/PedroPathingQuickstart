@@ -1,3 +1,5 @@
+shooter_log_*.csv
+
 # Built application files
 *.apk
 *.aar

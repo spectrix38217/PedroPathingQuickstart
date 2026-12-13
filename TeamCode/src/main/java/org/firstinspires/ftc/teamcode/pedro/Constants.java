@@ -108,7 +108,8 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double STOPPER_CLOSED_POS = 0.3;
 
         // Feeder CRServo Power Levels (-1.0 to 1.0)
-        public static double FEEDER_SHOOT_POWER = -1; // Constant slower speed for better consistency
+        public static double FEEDER_SHOOT_POWER_MAX = -1.0; // Power at full charge (~13.5V)
+        public static double FEEDER_SHOOT_POWER_MIN = -0.8; // Power at lower charge (~10.8V)
         public static double FEEDER_HOLD_POWER = 0.0;  // Holding position (stopped)
     }
 
