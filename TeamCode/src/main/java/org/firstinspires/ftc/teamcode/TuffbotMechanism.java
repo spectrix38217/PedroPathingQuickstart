@@ -25,7 +25,6 @@ public class TuffbotMechanism {
     private final CRServo feeder;
     private final DcMotorEx transfer;
     private final DcMotorEx shooter;
-    private final DcMotorEx shooter2;
     private final DcMotorEx turret;
     
     private final DigitalChannel switch1;
@@ -67,7 +66,6 @@ public class TuffbotMechanism {
         feeder = hardwareMap.get(CRServo.class, Constants.Servos.FEEDER_NAME);
         transfer = hardwareMap.get(DcMotorEx.class, Constants.Motors.TRANSFER_NAME);
         shooter = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER_NAME);
-        shooter2 = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER2_NAME);
         turret = hardwareMap.get(DcMotorEx.class, Constants.TuffbotHardware.TURRET_NAME);
         
         switch1 = hardwareMap.get(DigitalChannel.class, Constants.TuffbotHardware.SWITCH1_NAME);
@@ -77,13 +75,10 @@ public class TuffbotMechanism {
 
         transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter2.setDirection(DcMotor.Direction.REVERSE);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         closeStopper();
         feeder.setPower(Constants.Servos.FEEDER_HOLD_POWER);
@@ -315,7 +310,6 @@ public class TuffbotMechanism {
         if (targetShooterRpm <= 0.0) totalPower = 0.0;
 
         shooter.setPower(totalPower);
-        shooter2.setPower(totalPower);
 
         previousRpmError = rpmError;
         lastShooterTicks = currentTicks;
