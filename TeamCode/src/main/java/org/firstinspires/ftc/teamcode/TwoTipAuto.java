@@ -72,7 +72,7 @@ public class TwoTipAuto extends LinearOpMode {
         // Path 5: Drive to shoot position 2: (53.36, 123.94) through waypoint (25, 97.91) @ 270°
         Pose waypoint1 = new Pose(25, 97.91, Math.toRadians(270));
         double shoot2Heading = AutoAim.getInterpolatedHeadingRadians(50, 126);
-        double shoot2Rpm = AutoAim.getInterpolatedRpm(50, 126) + 10;
+        double shoot2Rpm = AutoAim.getInterpolatedRpm(50, 126);
         Pose shootPose2 = new Pose(50, 126, shoot2Heading);
         Path pathShoot2 = through(intermediatePose1, waypoint1, shootPose2).linear(Math.toRadians(180), shoot2Heading);
 

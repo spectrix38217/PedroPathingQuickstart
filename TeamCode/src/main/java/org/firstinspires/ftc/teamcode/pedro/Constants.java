@@ -147,6 +147,13 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_FILTER_ALPHA = 0.35;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
+    public static class TuffbotHardware {
+        public static String TURRET_NAME = "turret";
+        public static String SWITCH1_NAME = "switch1";
+        public static String SWITCH2_NAME = "switch2";
+        public static double TURRET_POWER = 0.5;
+    }
+
     // Dynamic Adaptive Shooter PID Tuning & Logging Config
     public static class ShooterTuning {
         public static boolean ENABLE_ADAPTIVE_TUNING = true;

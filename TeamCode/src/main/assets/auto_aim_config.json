@@ -18,61 +18,61 @@
       "x": 7.01,
       "y": 126.14,
       "headingDeg": 317.21,
-      "shootTargetRpm": 4550
+      "shootTargetRpm": 4600
     },
     {
       "x": 57.2,
       "y": 128.78,
       "headingDeg": 268.5,
-      "shootTargetRpm": 4450
+      "shootTargetRpm": 4500
     },
     {
       "x": 56.46,
       "y": 110.98,
       "headingDeg": 270.05,
-      "shootTargetRpm": 4250
+      "shootTargetRpm": 4300
     },
     {
       "x": 13.15,
       "y": 107.95,
       "headingDeg": 326.78,
-      "shootTargetRpm": 4550
+      "shootTargetRpm": 4600
     },
     {
       "x": 105.16,
       "y": 123.31,
       "headingDeg": 222.72,
-      "shootTargetRpm": 4550
+      "shootTargetRpm": 4600
     },
     {
       "x": 95.24,
       "y": 107.01,
       "headingDeg": 213.33,
-      "shootTargetRpm": 4450
+      "shootTargetRpm": 4500
     },
     {
       "x": 51.81,
       "y": 130.63,
       "headingDeg": 276,
-      "shootTargetRpm": 4450
+      "shootTargetRpm": 4500
     },
     {
       "x": 36.65,
       "y": 118.23,
       "headingDeg": 305.79,
-      "shootTargetRpm": 4350
+      "shootTargetRpm": 4400
     },
     {
       "x": 5.39,
       "y": 121.26,
       "headingDeg": 323.75,
-      "shootTargetRpm": 4650
+      "shootTargetRpm": 4700
     },
     {
       "x": 43.57,
       "y": 129.36,
       "headingDeg": 287,
-      "shootTargetRpm": 4500
+      "shootTargetRpm": 4550
     }
   ]
 }
