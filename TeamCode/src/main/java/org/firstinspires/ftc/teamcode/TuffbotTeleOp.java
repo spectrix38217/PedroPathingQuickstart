@@ -81,7 +81,7 @@ public class TuffbotTeleOp extends OpMode {
 
     @Override
     public void init() {
-        follower = Constants.create(hardwareMap);
+        follower = Constants.createTuffbot(hardwareMap);
         follower.setPose((startingPose == null) ? Pose.zero() : startingPose);
         follower.update();
 
