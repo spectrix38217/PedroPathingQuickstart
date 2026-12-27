@@ -81,7 +81,7 @@ public class TuffbotTeleOp extends OpMode {
 
     @Override
     public void init() {
-        follower = Constants.createTuffbot(hardwareMap);
+        follower = Constants.create(hardwareMap);
         follower.setPose((startingPose == null) ? Pose.zero() : startingPose);
         follower.update();
 
@@ -373,9 +373,8 @@ public class TuffbotTeleOp extends OpMode {
         String offsetStr = (manualOffset != 0.0) ? String.format(Locale.US, " [Offset: %+.0f RPM]", manualOffset) : "";
 
         telemetry.addData("build", BuildConfig.BUILD_TIME);
-        telemetry.addData("turret", String.format(Locale.US, "Position: %.0f ticks", tuffbotMechanism.getTurretPosition()));
+        telemetry.addData("turret", String.format(Locale.US, "Turret Motor: %.0f ticks | Shooter Motor: %.0f ticks", tuffbotMechanism.getTurretPosition(), tuffbotMechanism.getShooterPosition()));
         telemetry.addData("position", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
-        telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM%s", tuffbotMechanism.getCurrentShooterRpm(), activeTargetRpm, offsetStr));
         telemetry.addData("state", String.format(Locale.US, "Mech: %s | AutoDrive: %s",
                 tuffbotMechanism.getCurrentState(),
                 automatedDrive ? activeTargetName : "OFF"));
@@ -400,6 +399,7 @@ public class TuffbotTeleOp extends OpMode {
             Mecanum mecanum = (Mecanum) follower.drivetrain;
             telemetry.addData("wheels", String.format(Locale.US, "FL: %.2f | FR: %.2f | BL: %.2f | BR: %.2f", mecanum.wheelPowers[0], mecanum.wheelPowers[1], mecanum.wheelPowers[2], mecanum.wheelPowers[3]));
         }
+        telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM%s (Pwr: %.2f)", tuffbotMechanism.getCurrentShooterRpm(), activeTargetRpm, offsetStr, tuffbotMechanism.getShooterPower()));
 
         telemetry.addData("savedUp (Pos 1)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseUp.x(), savedPoseUp.y(), Math.toDegrees(savedPoseUp.heading())));
         telemetry.addData("savedDown (Pos 2)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseDown.x(), savedPoseDown.y(), Math.toDegrees(savedPoseDown.heading())));

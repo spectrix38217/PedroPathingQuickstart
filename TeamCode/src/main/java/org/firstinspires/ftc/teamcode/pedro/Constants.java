@@ -13,6 +13,8 @@ import com.pedropathing.revhub.localizers.OctoQuadLocalizer;
 import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.ftccommon.configuration.RobotConfigFile;
+import com.qualcomm.ftccommon.configuration.RobotConfigFileManager;
 
 import java.io.File;
 import java.io.FileReader;
@@ -24,72 +26,40 @@ import java.io.BufferedWriter;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
-    // Tuffbot (New Robot) Mecanum Config
-    public static MecanumConfig tuffbotDrivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("frontLeft");
-        c.frontRightName.set("frontRight");
-        c.backLeftName.set("backLeft");
-        c.backRightName.set("backRight");
-        c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.frontRightDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
-    });
+    // Uninitialized variables, populated dynamically based on active configuration
+    public static MecanumConfig drivetrainConfig;
+    public static OctoQuadConfig localizerConfig;
 
-    // Johnbot (Old Robot) Mecanum Config
-    public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("frontLeft");
-        c.frontRightName.set("frontRight");
-        c.backLeftName.set("backLeft");
-        c.backRightName.set("backRight");
-        c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
-    });
+    // Flag to ensure we only load config once per OpMode run
+    private static boolean configLoaded = false;
+    
+    public static ForesightConfig foresightConfig = new ForesightConfig(
+            c -> {
+                // Significantly lowered proportional and derivative gains to prevent shaking/oscillation while holding position
+                Controller primaryTranslationalForward = Controller.pid(0.09, 0.0, 0.008);
+                Controller secondaryTranslationalForward = Controller.pid(0.03, 0.0, 0.003);
+                Controller primaryTranslationalLateral = Controller.pid(0.10, 0.0, 0.010);
+                Controller secondaryTranslationalLateral = Controller.pid(0.04, 0.0, 0.004);
 
-    public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
-        c.name.set("octoquad");
-        c.xPodPort.set(0);
-        c.yPodPort.set(1);
-        c.ticksPerUnit.set(505.316944406);
-        c.xPodOffset.set(6.181102362204725);
-        c.yPodOffset.set(1.5748031496062993);
-        c.xPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-        c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-        c.globalDistanceUnit.set(DistanceUnit.INCH);
-        c.offsetUnits.set(DistanceUnit.INCH);
-        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
-        c.headingScalar.set(1.0095375423565784);
-    });
+                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
+                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
 
-public static ForesightConfig foresightConfig = new ForesightConfig(
-        c -> {
-            // Significantly lowered proportional and derivative gains to prevent shaking/oscillation while holding position
-            Controller primaryTranslationalForward = Controller.pid(0.09, 0.0, 0.008);
-            Controller secondaryTranslationalForward = Controller.pid(0.03, 0.0, 0.003);
-            Controller primaryTranslationalLateral = Controller.pid(0.10, 0.0, 0.010);
-            Controller secondaryTranslationalLateral = Controller.pid(0.04, 0.0, 0.004);
+                c.coast.set(Controller.proportionalFeedforward(0.00986822958870424));
+                c.brake.set(Controller.proportionalFeedforward(0.008387995150398604));
 
-            c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
-            c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
+                // Lowered heading feedback P to prevent rotational jitter
+                c.headingFeedback.set(Controller.pid(1.5, 0.0, 0.08));
+                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06101420673066478, 0.005836027332170973));
 
-            c.coast.set(Controller.proportionalFeedforward(0.00986822958870424));
-            c.brake.set(Controller.proportionalFeedforward(0.008387995150398604));
+                c.linearBrakeCoefficients.set(Matrix.diag(0.09312318256846111, 0.053350517226596235));
+                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0013112951645084827, 0.0018857567129918003));
 
-            // Lowered heading feedback P to prevent rotational jitter
-            c.headingFeedback.set(Controller.pid(1.5, 0.0, 0.08));
-            c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06101420673066478, 0.005836027332170973));
-
-            c.linearBrakeCoefficients.set(Matrix.diag(0.09312318256846111, 0.053350517226596235));
-            c.quadraticBrakeCoefficients.set(Matrix.diag(0.0013112951645084827, 0.0018857567129918003));
-
-            c.maxAchievableForwardVelocity.set(93.36589528234913);
-            c.maxAchievableStrafeVelocity.set(78.47502346539679);
-            c.naturalForwardDeceleration.set(23.267619310797713);
-            c.naturalStrafeDeceleration.set(47.93557985135556);
-        }
-);
+                c.maxAchievableForwardVelocity.set(93.36589528234913);
+                c.maxAchievableStrafeVelocity.set(78.47502346539679);
+                c.naturalForwardDeceleration.set(23.267619310797713);
+                c.naturalStrafeDeceleration.set(47.93557985135556);
+            }
+    );
 
     // Battery Voltage Constants
     public static double BATTERY_FULL_VOLTAGE = 13.5;
@@ -109,9 +79,9 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double BAR_DOWN_OFFSET = -0.41;  // Down position offset
         public static double BAR_RIGHT_TRIM = -0.022;    // Small trim adjustment for right servo vs left servo
 
-        // Stopper Servo Positions
-        public static double STOPPER_OPEN_POS = 0.5;
-        public static double STOPPER_CLOSED_POS = 0.3;
+        // Stopper Servo Positions (populated dynamically)
+        public static double STOPPER_OPEN_POS;
+        public static double STOPPER_CLOSED_POS;
 
         // Feeder CRServo Power Levels (-1.0 to 1.0)
         public static double FEEDER_SHOOT_POWER_MAX = -1.0; // Power at full charge (~13.5V)
@@ -134,7 +104,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         // Shooter Motor & Velocity Config
         public static double SHOOTER_MAX_RPM = 5200.0;      // Physical dual-motor max RPM baseline at full 12-14V battery voltage
         public static double SHOOTER_IDLE_RPM = 4000.0;     // Predefined idle speed
-        public static double SHOOTER_SHOOT_RPM = 4250.0;    // Target shooting speed
+        public static double SHOOTER_SHOOT_RPM;             // Target shooting speed (dynamically assigned)
         public static double SHOOTER_RPM_TOLERANCE = 80.0;  // RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.5; // Maximum wait time before forced feed
         public static double SHOOTER_TRANSFER_DELAY_SEC = 0.35; // Delay before starting transfer intake motor after feeder starts
@@ -148,11 +118,90 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
         public static double SHOOTER_FILTER_ALPHA = 0.35;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
+    // Tuffbot specific hardware that might not exist on Johnbot
     public static class TuffbotHardware {
         public static String TURRET_NAME = "turret";
         public static String SWITCH1_NAME = "switch1";
         public static String SWITCH2_NAME = "switch2";
         public static double TURRET_POWER = 0.5;
+    }
+
+    public static void loadRobotConfiguration() {
+        if (configLoaded) return;
+        
+        RobotConfigFileManager configFileManager = new RobotConfigFileManager();
+        RobotConfigFile activeConfig = configFileManager.getActiveConfig();
+        String configName = activeConfig.getName().toLowerCase();
+        
+        if (configName.contains("tuffbot")) {
+            // === TUFFBOT CONFIGURATION ===
+            drivetrainConfig = new MecanumConfig(c -> {
+                c.frontLeftName.set("frontLeft");
+                c.frontRightName.set("frontRight");
+                c.backLeftName.set("backLeft");
+                c.backRightName.set("backRight");
+                c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
+                c.frontRightDirection.set(DcMotorSimple.Direction.REVERSE);
+                c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
+                c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
+            });
+
+            localizerConfig = new OctoQuadConfig(c -> {
+                c.name.set("octoquad");
+                c.xPodPort.set(4);
+                c.yPodPort.set(5);
+                c.ticksPerUnit.set(505.316944406);
+                c.xPodOffset.set(5.76771653543307);
+                c.yPodOffset.set(0.07874015748031496);
+                c.xPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
+                c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
+                c.globalDistanceUnit.set(DistanceUnit.INCH);
+                c.offsetUnits.set(DistanceUnit.INCH);
+                c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
+                c.headingScalar.set(1.0120417001396427);
+            });
+            
+            Motors.SHOOTER_SHOOT_RPM = 4700.0;
+            Servos.STOPPER_OPEN_POS = 0.25;
+            Servos.STOPPER_CLOSED_POS = 0.1;
+        } else {
+            // === JOHNBOT CONFIGURATION (Default) ===
+            drivetrainConfig = new MecanumConfig(c -> {
+                c.frontLeftName.set("frontLeft");
+                c.frontRightName.set("frontRight");
+                c.backLeftName.set("backLeft");
+                c.backRightName.set("backRight");
+                c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
+                c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
+                c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
+                c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+            });
+
+            localizerConfig = new OctoQuadConfig(c -> {
+                c.name.set("octoquad");
+                c.xPodPort.set(0);
+                c.yPodPort.set(1);
+                c.ticksPerUnit.set(505.316944406);
+                c.xPodOffset.set(6.181102362204725);
+                c.yPodOffset.set(1.5748031496062993);
+                c.xPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
+                c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
+                c.globalDistanceUnit.set(DistanceUnit.INCH);
+                c.offsetUnits.set(DistanceUnit.INCH);
+                c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
+                c.headingScalar.set(1.0095375423565784);
+            });
+            
+            Motors.SHOOTER_SHOOT_RPM = 4250.0;
+            Servos.STOPPER_OPEN_POS = 0.5;
+            Servos.STOPPER_CLOSED_POS = 0.3;
+        }
+
+        configLoaded = true;
+    }
+
+    public static void resetConfig() {
+        configLoaded = false;
     }
 
     // Dynamic Adaptive Shooter PID Tuning & Logging Config
@@ -215,17 +264,10 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
     }
 
     public static Follower create(HardwareMap h) {
+        loadRobotConfiguration();
         return new Follower(
                 new OctoQuadLocalizer(h, localizerConfig),
                 new Mecanum(h, drivetrainConfig),
-                new Foresight(foresightConfig)
-        );
-    }
-
-    public static Follower createTuffbot(HardwareMap h) {
-        return new Follower(
-                new OctoQuadLocalizer(h, localizerConfig),
-                new Mecanum(h, tuffbotDrivetrainConfig),
                 new Foresight(foresightConfig)
         );
     }

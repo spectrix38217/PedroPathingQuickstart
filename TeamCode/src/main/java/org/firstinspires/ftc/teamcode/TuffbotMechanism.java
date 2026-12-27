@@ -352,6 +352,8 @@ public class TuffbotMechanism {
     public boolean isFeederReady() { return feederReady; }
     public double getFeederPower() { return feeder.getPower(); }
     public double getTurretPosition() { return turret.getCurrentPosition(); }
+    public double getShooterPosition() { return shooter.getCurrentPosition(); }
+    public double getShooterPower() { return shooter.getPower(); }
     public void setBatteryVoltage(double voltage) { this.batteryVoltage = voltage; }
     public double getBatteryVoltage() { return batteryVoltage; }
 }
