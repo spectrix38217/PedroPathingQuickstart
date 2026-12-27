@@ -22,6 +22,8 @@ public class SpectrixTeleOp extends OpMode {
     private Follower follower;
     private BallMechanism ballMechanism;
 
+    protected boolean driveEnabled = true;
+
     public static Pose startingPose; // See ExampleAuto to understand how to use this
     private boolean automatedDrive;
     private double automatedStartTime = 0.0;
@@ -164,7 +166,7 @@ public class SpectrixTeleOp extends OpMode {
         boolean isDriving = Math.hypot(forwardInput, lateralInput) > STICK_THRESHOLD;
         boolean isPointingHeading = rightStickMagnitude >= POINTING_THRESHOLD;
 
-        if (!automatedDrive) {
+        if (!automatedDrive && driveEnabled) {
             // Calculate speed multiplier based on Left Trigger input
             double currentMultiplier = (gamepad1.left_trigger > 0.1) ? (1.0 - (gamepad1.left_trigger * (1.0 - slowModeMultiplier))) : 1.0;
 
@@ -237,6 +239,10 @@ public class SpectrixTeleOp extends OpMode {
                 ManualDrive.driveOrHold(follower, powers);
                 ballMechanism.setAutoAimRpmOverride(null);
             }
+        } else if (!driveEnabled) {
+            // Just update heading target and don't calculate powers if driving is disabled
+            targetHeading = follower.pose().heading();
+            isHeadingLocked = false;
         } else {
             // Re-arm heading/position lock when automated drive finishes
             isHeadingLocked = false;
@@ -245,7 +251,7 @@ public class SpectrixTeleOp extends OpMode {
         // Reset Pose Shortcut: Left Bumper + Right Bumper + X
         if (gamepad1.left_bumper && gamepad1.right_bumper && xPressed) {
             follower.setPose(Pose.zero());
-            follower.hold(Pose.zero());
+            if (driveEnabled) follower.hold(Pose.zero());
             targetHeading = 0.0;
             isHeadingLocked = false;
             automatedDrive = false;
@@ -260,11 +266,24 @@ public class SpectrixTeleOp extends OpMode {
             if (dpadRightPressed) savedPoseRight = follower.pose();
         } else if (yPressed && !dpadActive) {
             // Toggle Bar Up / Down when Y is pressed without D-Pad
-            ballMechanism.toggleBar();
+            if (!ballMechanism.isTuffbot) {
+                ballMechanism.toggleBar();
+            }
+        }
+
+        // Turret control (Tuffbot only)
+        if (ballMechanism.isTuffbot) {
+            if (gamepad1.a && !dpadActive) {
+                ballMechanism.turnTurretClockwise();
+            } else if (gamepad1.b && !gamepad1.right_bumper && !dpadActive) {
+                ballMechanism.turnTurretCounterClockwise();
+            } else {
+                ballMechanism.stopTurret();
+            }
         }
 
         // Recall Saved Positions: A + D-Pad Direction (Up = Pos 1, Down = Pos 2, Left = Pos 3, Right = Pos 4)
-        if (gamepad1.a) {
+        if (gamepad1.a && dpadActive && driveEnabled) {
             if (dpadUpPressed) startAutomatedDrive(savedPoseUp, "Saved Pos 1 (Up)");
             else if (dpadDownPressed) startAutomatedDrive(savedPoseDown, "Saved Pos 2 (Down)");
             else if (dpadLeftPressed) startAutomatedDrive(savedPoseLeft, "Saved Pos 3 (Left)");
@@ -272,7 +291,7 @@ public class SpectrixTeleOp extends OpMode {
         }
 
         // Recall Pre-Coded Preset Positions: Right Bumper + D-Pad Direction
-        if (gamepad1.right_bumper && !gamepad1.left_bumper && dpadActive) {
+        if (gamepad1.right_bumper && !gamepad1.left_bumper && dpadActive && driveEnabled) {
             if (dpadUpPressed) startAutomatedDrive(PRESET_PARKING_BLUE, "Parking Blue");
             else if (dpadDownPressed) startAutomatedDrive(PRESET_PARKING_RED, "Parking Red");
             else if (dpadLeftPressed) startAutomatedDrive(PRESET_SHOOTING_AREA_LEFT, "Shooting Area Left");
@@ -303,10 +322,12 @@ public class SpectrixTeleOp extends OpMode {
         ballMechanism.update();
 
         // Update RGB Light for TeleOp: Solid Cyan ONLY when inside Auto Aim zone (shooting or not), Solid Purple otherwise
-        if (AutoAim.isInArea(follower.pose().x(), follower.pose().y())) {
-            ballMechanism.getRgbLight().setCyan();
-        } else {
-            ballMechanism.getRgbLight().setPurple();
+        if (!ballMechanism.isTuffbot && ballMechanism.getRgbLight() != null) {
+            if (AutoAim.isInArea(follower.pose().x(), follower.pose().y())) {
+                ballMechanism.getRgbLight().setCyan();
+            } else {
+                ballMechanism.getRgbLight().setPurple();
+            }
         }
 
         // Check if automated return drive has reached the target position & settled
@@ -372,6 +393,11 @@ public class SpectrixTeleOp extends OpMode {
         String offsetStr = (manualOffset != 0.0) ? String.format(Locale.US, " [Offset: %+.0f RPM]", manualOffset) : "";
 
         telemetry.addData("build", BuildConfig.BUILD_TIME);
+        
+        if (ballMechanism.isTuffbot) {
+            telemetry.addData("turret", String.format(Locale.US, "Turret Motor: %.0f ticks | Shooter Motor: %.0f ticks", ballMechanism.getTurretPosition(), ballMechanism.getShooterPosition()));
+        }
+        
         telemetry.addData("position", String.format(Locale.US, "X: %.2f in, Y: %.2f in, H: %.2f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())));
         telemetry.addData("shooterRPM", String.format(Locale.US, "%.0f / %.0f RPM%s (Pwr: %.2f)", ballMechanism.getCurrentShooterRpm(), activeTargetRpm, offsetStr, ballMechanism.getShooterPower()));
         telemetry.addData("state", String.format(Locale.US, "Mech: %s%s | AutoDrive: %s",
@@ -404,7 +430,13 @@ public class SpectrixTeleOp extends OpMode {
         telemetry.addData("savedDown (Pos 2)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseDown.x(), savedPoseDown.y(), Math.toDegrees(savedPoseDown.heading())));
         telemetry.addData("savedLeft (Pos 3)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseLeft.x(), savedPoseLeft.y(), Math.toDegrees(savedPoseLeft.heading())));
         telemetry.addData("savedRight (Pos 4)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseRight.x(), savedPoseRight.y(), Math.toDegrees(savedPoseRight.heading())));
-        telemetry.addData("mechanism", String.format(Locale.US, "BarDown: %b | Stopper: %.2f | Transfer: %.2f | Feeder: %.2f", ballMechanism.isBarDown(), ballMechanism.getStopperPosition(), ballMechanism.getTransferPower(), ballMechanism.getFeederPower()));
+        
+        if (ballMechanism.isTuffbot) {
+            telemetry.addData("mechanism", String.format(Locale.US, "StopperOpen: %.2f | Feeder: %.2f | Switch1: %b | Switch2: %b", ballMechanism.getStopperPosition(), ballMechanism.getFeederPower(), ballMechanism.getSwitch1State(), ballMechanism.getSwitch2State()));
+        } else {
+            telemetry.addData("mechanism", String.format(Locale.US, "BarDown: %b | Stopper: %.2f | Transfer: %.2f | Feeder: %.2f", ballMechanism.isBarDown(), ballMechanism.getStopperPosition(), ballMechanism.getTransferPower(), ballMechanism.getFeederPower()));
+        }
+        
         telemetry.addData("slowLimit", String.format(Locale.US, "%.1f", slowModeMultiplier));
 
         if (Constants.ShooterTuning.ENABLE_ADAPTIVE_TUNING) {

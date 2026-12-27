@@ -85,6 +85,7 @@ This document records the established architectural patterns, hardware configura
 ## 3. Code Standards & Architecture Guidelines
 
 ### Subsystem Design Rules
+- **Single Source of Truth (No Duplication)**: Hardware-specific configurations (like `Tuffbot` vs `Johnbot`) MUST NOT duplicate OpModes or Mechanism classes. Instead, unified classes like `BallMechanism` and `SpectrixTeleOp` must dynamically check the active configuration (via `RobotConfigFileManager`) and conditionally instantiate unique hardware (like Tuffbot's turret) or adjust controls.
 - **Centralized Constants**: All hardware map names, servo positions, motor power levels, and RPM targets MUST be defined in `Constants.java` (`Constants.Servos`, `Constants.Motors`, `Constants.ShooterTuning`).
 - **Encapsulation**: Non-drivetrain hardware MUST be encapsulated inside dedicated subsystem classes (e.g., `BallMechanism.java`).
 - **Initialization**: Drive and localizers must be instantiated via `Constants.create(hardwareMap)`. Subsystem classes must accept `HardwareMap` in their constructor.

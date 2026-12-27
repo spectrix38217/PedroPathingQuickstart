@@ -4,9 +4,11 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.ftccommon.configuration.RobotConfigFileManager;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 /**
@@ -29,14 +31,20 @@ public class BallMechanism {
         SHOOTING        // Shooter @ 4250 RPM target, Stopper OPEN (0.5) when at speed, Feeder @ -0.6, Transfer @ 1.0
     }
 
-    private final Servo barLeft;
-    private final Servo barRight;
+    private Servo barLeft;
+    private Servo barRight;
     private final Servo stopper;
     private final CRServo feeder;
     private final DcMotor transfer;
     private final DcMotorEx shooter;
-    private final DcMotorEx shooter2;
-    private final RgbLight rgbLight;
+    private DcMotorEx shooter2;
+    private RgbLight rgbLight;
+
+    // Tuffbot specific
+    private DcMotorEx turret;
+    private DigitalChannel switch1;
+    private DigitalChannel switch2;
+    public final boolean isTuffbot;
 
     private State currentState = State.IDLE;
     private boolean barIsDown = false;
@@ -74,27 +82,49 @@ public class BallMechanism {
 
     public BallMechanism(HardwareMap hardwareMap) {
         Constants.ShooterTuning.load();
-        barLeft = hardwareMap.get(Servo.class, Constants.Servos.BAR_LEFT_NAME);
-        barRight = hardwareMap.get(Servo.class, Constants.Servos.BAR_RIGHT_NAME);
+        
+        RobotConfigFileManager configFileManager = new RobotConfigFileManager();
+        String configName = configFileManager.getActiveConfig().getName().toLowerCase();
+        isTuffbot = configName.contains("tuffbot");
+
         stopper = hardwareMap.get(Servo.class, Constants.Servos.STOPPER_NAME);
         feeder = hardwareMap.get(CRServo.class, Constants.Servos.FEEDER_NAME);
         transfer = hardwareMap.get(DcMotor.class, Constants.Motors.TRANSFER_NAME);
         shooter = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER_NAME);
-        shooter2 = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER2_NAME);
         
-        rgbLight = new RgbLight(hardwareMap);
-
         transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // RUN_WITHOUT_ENCODER allows custom software PI loop to control raw motor PWM without Control Hub firmware conflict
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off
-        shooter2.setDirection(DcMotor.Direction.REVERSE); // Inverted direction for dual-motor mounting
-        shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        if (isTuffbot) {
+            turret = hardwareMap.get(DcMotorEx.class, Constants.TuffbotHardware.TURRET_NAME);
+            switch1 = hardwareMap.get(DigitalChannel.class, Constants.TuffbotHardware.SWITCH1_NAME);
+            switch2 = hardwareMap.get(DigitalChannel.class, Constants.TuffbotHardware.SWITCH2_NAME);
+            switch1.setMode(DigitalChannel.Mode.INPUT);
+            switch2.setMode(DigitalChannel.Mode.INPUT);
+
+            transfer.setDirection(DcMotorSimple.Direction.REVERSE);
+            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            
+            shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        } else {
+            barLeft = hardwareMap.get(Servo.class, Constants.Servos.BAR_LEFT_NAME);
+            barRight = hardwareMap.get(Servo.class, Constants.Servos.BAR_RIGHT_NAME);
+            shooter2 = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER2_NAME);
+            rgbLight = new RgbLight(hardwareMap);
+
+            shooter2.setDirection(DcMotorSimple.Direction.REVERSE); // Inverted direction for dual-motor mounting
+            shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        }
 
         // Initialize to neutral/idle state with stopper CLOSED by default
-        barUp();
+        if (!isTuffbot) {
+            barUp();
+        }
         closeStopper();
         idle();
     }
@@ -104,6 +134,7 @@ public class BallMechanism {
      * Applies BAR_RIGHT_TRIM (-0.022) to barRight.
      */
     public void barUp() {
+        if (isTuffbot) return;
         double rightPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS + Constants.Servos.BAR_UP_OFFSET + Constants.Servos.BAR_RIGHT_TRIM));
         double leftPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS - Constants.Servos.BAR_UP_OFFSET));
         barRight.setPosition(rightPos);
@@ -118,6 +149,7 @@ public class BallMechanism {
      * - barLeft  = 0.5 - BAR_DOWN_OFFSET
      */
     public void barDown() {
+        if (isTuffbot) return;
         double rightPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS + Constants.Servos.BAR_DOWN_OFFSET + Constants.Servos.BAR_RIGHT_TRIM));
         double leftPos = Math.min(1.0, Math.max(0.0, Constants.Servos.BAR_NEUTRAL_POS - Constants.Servos.BAR_DOWN_OFFSET));
         barRight.setPosition(rightPos);
@@ -143,6 +175,7 @@ public class BallMechanism {
      * Toggle Bar Position (Up <-> Down).
      */
     public void toggleBar() {
+        if (isTuffbot) return;
         if (barIsDown) {
             barUp();
         } else {
@@ -238,7 +271,9 @@ public class BallMechanism {
             feederReady = false;
             forceFeedOverride = false;
             closeStopper();
-            rgbLight.setPurple();
+            if (!isTuffbot && rgbLight != null) {
+                rgbLight.setPurple();
+            }
         }
     }
 
@@ -289,7 +324,7 @@ public class BallMechanism {
         shooterPower = 0.0;
         integralRpmError = 0.0;
         shooter.setPower(0.0);
-        shooter2.setPower(0.0);
+        if (shooter2 != null) shooter2.setPower(0.0);
         closeStopper();
     }
 
@@ -402,8 +437,10 @@ public class BallMechanism {
         }
 
         // Update indicator light color: Cyan when SHOOTING
-        if (currentState == State.SHOOTING) {
-            rgbLight.setCyan();
+        if (!isTuffbot && rgbLight != null) {
+            if (currentState == State.SHOOTING) {
+                rgbLight.setCyan();
+            }
         }
 
         // Update flywheel velocity controller with low-pass filtering
@@ -444,7 +481,7 @@ public class BallMechanism {
             lastShooterRpm = 0.0;
             pidTimer.reset();
             shooter.setPower(0.0);
-            shooter2.setPower(0.0);
+            if (shooter2 != null) shooter2.setPower(0.0);
             return;
         }
 
@@ -568,7 +605,40 @@ public class BallMechanism {
         }
 
         shooter.setPower(shooterPower);
-        shooter2.setPower(shooterPower);
+        if (shooter2 != null) shooter2.setPower(shooterPower);
+    }
+
+    // Tuffbot specific controls
+    public void setTurretPower(double power) {
+        if (isTuffbot && turret != null) turret.setPower(power);
+    }
+    
+    public void turnTurretClockwise() {
+        if (isTuffbot && turret != null) turret.setPower(Constants.TuffbotHardware.TURRET_POWER);
+    }
+    
+    public void turnTurretCounterClockwise() {
+        if (isTuffbot && turret != null) turret.setPower(-Constants.TuffbotHardware.TURRET_POWER);
+    }
+    
+    public void stopTurret() {
+        if (isTuffbot && turret != null) turret.setPower(0);
+    }
+    
+    public boolean getSwitch1State() {
+        return (isTuffbot && switch1 != null) ? switch1.getState() : false;
+    }
+    
+    public boolean getSwitch2State() {
+        return (isTuffbot && switch2 != null) ? switch2.getState() : false;
+    }
+    
+    public double getTurretPosition() {
+        return (isTuffbot && turret != null) ? turret.getCurrentPosition() : 0.0;
+    }
+    
+    public double getShooterPosition() {
+        return shooter.getCurrentPosition();
     }
 
     // Getters for telemetry and state monitoring
@@ -593,11 +663,11 @@ public class BallMechanism {
     }
 
     public double getBarLeftPosition() {
-        return barLeft.getPosition();
+        return isTuffbot ? 0.0 : barLeft.getPosition();
     }
 
     public double getBarRightPosition() {
-        return barRight.getPosition();
+        return isTuffbot ? 0.0 : barRight.getPosition();
     }
 
     public double getFeederPower() {
