@@ -9,6 +9,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.ftccommon.configuration.RobotConfigFileManager;
+
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.Locale;
@@ -26,10 +28,10 @@ import java.util.Locale;
 public class BallMechanism {
 
     public enum State {
-        IDLE,           // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ 0, Stopper CLOSED (0.3)
-        INTAKE,         // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ 0.7, Stopper CLOSED (0.3)
-        INTAKE_REVERSE, // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.3)
-        OUTTAKE,        // Shooter @ 2500 RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.3)
+        IDLE,           // Shooter @ IDLE RPM, Feeder @ 0, Transfer @ 0, Stopper CLOSED (0.3)
+        INTAKE,         // Shooter @ 0 RPM, Feeder @ 0, Transfer @ 0.7, Stopper CLOSED (0.3)
+        INTAKE_REVERSE, // Shooter @ IDLE RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.3)
+        OUTTAKE,        // Shooter @ IDLE RPM, Feeder @ 0, Transfer @ -0.6, Stopper CLOSED (0.3)
         SHOOTING        // Shooter @ 4250 RPM target, Stopper OPEN (0.5) when at speed, Feeder @ -0.6, Transfer @ 1.0
     }
 
@@ -104,7 +106,7 @@ public class BallMechanism {
         transfer = hardwareMap.get(DcMotor.class, Constants.Motors.TRANSFER_NAME);
         shooter = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER_NAME);
         
-        transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // Prevent popping sound by coasting instead of braking
 
         // RUN_WITHOUT_ENCODER allows custom software PI loop to control raw motor PWM without Control Hub firmware conflict
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -362,7 +364,7 @@ public class BallMechanism {
         switch (currentState) {
             case INTAKE:
                 closeStopper(); // Stopper stays CLOSED during intake
-                setShooterSpeed(targetIdleRpm);
+                setShooterSpeed(0.0); // Stop shooter to save battery when actively intaking
                 transfer.setPower(Constants.Motors.TRANSFER_INTAKE_POWER);
                 feeder.setPower(Constants.Servos.FEEDER_HOLD_POWER);
                 break;
@@ -370,7 +372,7 @@ public class BallMechanism {
             case INTAKE_REVERSE:
             case OUTTAKE:
                 closeStopper(); // Stopper stays CLOSED during reverse intake / outtake
-                setShooterSpeed(targetIdleRpm);
+                setShooterSpeed(targetIdleRpm); // Keep shooter at idle speed when outtaking
                 transfer.setPower(Constants.Motors.TRANSFER_OUTTAKE_POWER);
                 feeder.setPower(Constants.Servos.FEEDER_HOLD_POWER);
                 break;
@@ -412,8 +414,14 @@ public class BallMechanism {
                     // Flywheel at speed or override: OPEN stopper FIRST and start feeder immediately!
                     openStopper();
                     
-                    // Feeder runs at constant power (loaded from persistent JSON)
-                    feeder.setPower(Constants.FeedTuning.feederPower);
+                    // Increase feeder speed to 100% (-1.0) after the first 3 balls are through
+                    // to compensate for the lack of back pressure from the transfer on the 4th ball.
+                    if (ballsShotCount >= 3) {
+                        feeder.setPower(Constants.Servos.FEEDER_SHOOT_POWER_MAX); // -1.0
+                    } else {
+                        // Feeder runs at constant power (loaded from persistent JSON)
+                        feeder.setPower(Constants.FeedTuning.feederPower);
+                    }
 
                     // Dynamic Staged Profile for Transfer Power to relieve queue pressure!
                     if (feederTimer.seconds() >= Constants.Motors.SHOOTER_TRANSFER_DELAY_SEC) {
@@ -445,7 +453,7 @@ public class BallMechanism {
             case IDLE:
             default:
                 closeStopper(); // Stopper stays CLOSED during idle
-                setShooterSpeed(targetIdleRpm);
+                setShooterSpeed(targetIdleRpm); // Keep shooter running at idle speed in IDLE
                 transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
                 feeder.setPower(Constants.Servos.FEEDER_HOLD_POWER);
                 break;
@@ -582,8 +590,16 @@ public class BallMechanism {
             }
             
             // Detect Ball Contact (for adaptive tuning only)
-            // Loosened drop constraints because pre-load prevents massive initial drops.
-            boolean isDip = (peakRpm - currentShooterRpm > 30.0) && dRpm < -40.0 && (sysTime - tContact > 0.2);
+            // The transfer and feeder improvements have made the RPM drops extremely shallow.
+            boolean isDip = (peakRpm - currentShooterRpm > 15.0) && dRpm < -30.0 && (sysTime - tContact > 0.15);
+            
+            // Ignore fake dips caused by PID overshoot recovery during the initial spool-up.
+            // We only want to start hunting for ball dips AFTER the flywheel has entered the
+            // target tolerance window for the very first time.
+            if (!initialRampUpCompleted || (ballsShotCount == 0 && feederTimer.seconds() < 0.35)) {
+                isDip = false;
+            }
+
             if (!inRecovery && (feederReady || forceFeedOverride) && isDip) {
                 inRecovery = true;
                 
@@ -615,9 +631,10 @@ public class BallMechanism {
                 rpmMin = currentShooterRpm;
             }
             
-            // Detect Recovery Complete (when we get back near target)
+            // Detect Recovery Complete (when we get back near target OR we have clearly bounced back from the dip minimum)
             // MUST be at least 0.15s since contact to prevent exiting recovery instantly while plunging through the tolerance zone!
-            if (inRecovery && Math.abs(rpmError) <= Constants.Motors.SHOOTER_RPM_TOLERANCE && dRpm > -10.0 && (sysTime - tContact > 0.15)) {
+            boolean isRecovered = Math.abs(rpmError) <= Constants.Motors.SHOOTER_RPM_TOLERANCE || (currentShooterRpm >= rpmMin + 20.0);
+            if (inRecovery && isRecovered && dRpm > -10.0 && (sysTime - tContact > 0.15)) {
                 inRecovery = false;
                 
                 // Track drop for this ball
@@ -765,6 +782,17 @@ public class BallMechanism {
 
     public double getShooterPower() {
         return shooterPower;
+    }
+
+    public double getShooterCurrentAmps() {
+        return shooter.getCurrent(CurrentUnit.AMPS);
+    }
+
+    public double getShooter2CurrentAmps() {
+        if (shooter2 != null) {
+            return shooter2.getCurrent(CurrentUnit.AMPS);
+        }
+        return 0.0;
     }
 
     public double getStopperPosition() {

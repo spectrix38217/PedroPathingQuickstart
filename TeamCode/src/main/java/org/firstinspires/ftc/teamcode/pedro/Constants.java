@@ -103,7 +103,7 @@ public class Constants {
 
         // Shooter Motor & Velocity Config
         public static double SHOOTER_MAX_RPM = 5200.0;      // Physical dual-motor max RPM baseline at full 12-14V battery voltage
-        public static double SHOOTER_IDLE_RPM = 4000.0;     // Predefined idle speed
+        public static double SHOOTER_IDLE_RPM = 2000.0;     // Predefined idle speed (Lowered further to save battery)
         public static double SHOOTER_SHOOT_RPM;             // Target shooting speed (dynamically assigned)
         public static double SHOOTER_RPM_TOLERANCE = 80.0;  // RPM buffer window before stopper opens / re-stabilizes
         public static double SHOOTER_RAMP_TIMEOUT_SEC = 0.5; // Maximum wait time before forced feed
@@ -193,7 +193,7 @@ public class Constants {
                 c.headingScalar.set(1.0095375423565784);
             });
             
-            Motors.SHOOTER_SHOOT_RPM = 4250.0;
+            Motors.SHOOTER_SHOOT_RPM = 4550.0;
             Servos.STOPPER_OPEN_POS = 0.5;
             Servos.STOPPER_CLOSED_POS = 0.3;
         }
