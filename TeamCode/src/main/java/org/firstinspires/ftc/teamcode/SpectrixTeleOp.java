@@ -444,6 +444,9 @@ public class SpectrixTeleOp extends OpMode {
                     Constants.ShooterTuning.shooterP, Constants.ShooterTuning.shooterI, Constants.ShooterTuning.shooterD, Constants.ShooterTuning.shooterFF, currentVoltage));
             telemetry.addData("adaptiveMetrics", String.format(Locale.US, "LastDrop: %.0f RPM | Recov: %.3fs | InterShot: %.3fs", 
                     ballMechanism.getLastDropRpm(), ballMechanism.getLastRecoveryTimeSec(), ballMechanism.getLastInterShotIntervalSec()));
+            
+            telemetry.addLine(ballMechanism.getBurstStatistics());
+
             if (ballMechanism.getShooterLogger() != null) {
                 telemetry.addData("logFile", ballMechanism.getShooterLogger().getLogFilePath());
             }

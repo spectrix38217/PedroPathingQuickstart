@@ -96,9 +96,9 @@ public class Constants {
         public static String SHOOTER2_NAME = "shooter2";
 
         // Transfer Motor Power Levels
-        public static double TRANSFER_INTAKE_POWER = 0.7;   // Intake speed
-        public static double TRANSFER_SHOOTING_POWER = 1; // Feed speed during shooting
-        public static double TRANSFER_OUTTAKE_POWER = -0.6; // Outtake speed (negative for reverse direction)
+        public static double TRANSFER_INTAKE_POWER = 1.0;   // Intake speed
+        public static double TRANSFER_SHOOTING_POWER = 1.0; // Feed speed during shooting
+        public static double TRANSFER_OUTTAKE_POWER = -1.0; // Outtake speed (negative for reverse direction)
         public static double TRANSFER_STOP_POWER = 0.0;
 
         // Shooter Motor & Velocity Config
@@ -112,9 +112,10 @@ public class Constants {
         
         // Note: The following PIDF gains act as default fallbacks.
         // If ShooterTuning.ENABLE_ADAPTIVE_TUNING is true, they will be overridden by the persistent values loaded from /sdcard/FIRST/shooter_tuning.txt
-        public static double SHOOTER_P = 0.00010;         // Proportional gain tuned for dual-motor fast RPM correction
-        public static double SHOOTER_I = 0.00025;         // Active integral gain to eliminate steady-state RPM error
-        public static double SHOOTER_D = 0.00015;        // Derivative gain for damping dual-motor overshoot & recovery drops
+        // TUNED FOR 100% FEEDER: Highly aggressive P and D gains for near-instant dual-motor recovery.
+        public static double SHOOTER_P = 0.00035;         // Massive proportional gain for instant spool-up
+        public static double SHOOTER_I = 0.00030;         // Active integral gain to eliminate steady-state RPM error
+        public static double SHOOTER_D = 0.00028;        // Massive derivative parachute to catch the aggressive P-gain overshoot
         public static double SHOOTER_FILTER_ALPHA = 0.35;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
@@ -205,6 +206,66 @@ public class Constants {
     }
 
     // Dynamic Adaptive Shooter PID Tuning & Logging Config
+    public static class FeedTuning {
+        public static boolean ENABLE_ADAPTIVE_TUNING = true;
+
+        public static double targetIntervalSec = 0.35; // Ideal time between shots
+        public static double kP = 0.5; // Proportional gain for interval error
+
+        public static double transferPower = Motors.TRANSFER_SHOOTING_POWER;
+        public static double feederPower = Servos.FEEDER_SHOOT_POWER_MAX;
+
+        private static final String TUNING_FILE_PATH = "/sdcard/FIRST/feed_tuning.json";
+
+        public static void load() {
+            File file = new File(TUNING_FILE_PATH);
+            if (file.exists()) {
+                try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+                    StringBuilder jsonBuilder = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        jsonBuilder.append(line);
+                    }
+                    String json = jsonBuilder.toString();
+                    
+                    if (json.contains("\"transferPower\"")) {
+                        String[] parts = json.split("\"transferPower\"");
+                        String val = parts[1].split(":")[1].split(",")[0].replace("}", "").trim();
+                        transferPower = Double.parseDouble(val);
+                    }
+                    if (json.contains("\"feederPower\"")) {
+                        String[] parts = json.split("\"feederPower\"");
+                        String val = parts[1].split(":")[1].split(",")[0].replace("}", "").trim();
+                        feederPower = Double.parseDouble(val);
+                        // Cap feeder speed to give flywheel time to recover
+                        if (feederPower < -0.80) feederPower = -0.80;
+                    }
+                } catch (Exception e) {
+                    resetToDefaults();
+                }
+            } else {
+                resetToDefaults();
+            }
+        }
+
+        public static void resetToDefaults() {
+            transferPower = Motors.TRANSFER_SHOOTING_POWER;
+            feederPower = -0.85;
+        }
+
+        public static void save() {
+            File file = new File(TUNING_FILE_PATH);
+            try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+                writer.write("{\n");
+                writer.write("  \"transferPower\": " + transferPower + ",\n");
+                writer.write("  \"feederPower\": " + feederPower + "\n");
+                writer.write("}\n");
+            } catch (Exception e) {
+                // Ignore
+            }
+        }
+    }
+
     public static class ShooterTuning {
         public static boolean ENABLE_ADAPTIVE_TUNING = true;
 

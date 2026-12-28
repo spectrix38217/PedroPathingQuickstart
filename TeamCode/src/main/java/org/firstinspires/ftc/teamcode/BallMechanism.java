@@ -11,6 +11,8 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.ftccommon.configuration.RobotConfigFileManager;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import java.util.Locale;
+
 /**
  * BallMechanism - Encapsulates mechanism servos, motors, and state machine:
  * - "barLeft" & "barRight" (Servos in servo mode for flower ball release)
@@ -77,11 +79,21 @@ public class BallMechanism {
     private boolean inRecovery = false;
     private double tContact = 0.0;
     private double tLastContact = 0.0;
+    private double firstShotTime = 0.0;
     private double rpmMin = 0.0;
     private double peakRpm = 0.0;
+    
+    // Burst Statistics Tracker
+    public static final int MAX_TRACKED_SHOTS = 10;
+    private double[] trackedShotRpm = new double[MAX_TRACKED_SHOTS];
+    private double[] trackedShotPower = new double[MAX_TRACKED_SHOTS];
+    private double[] trackedShotDrop = new double[MAX_TRACKED_SHOTS];
+    private double[] trackedShotInterval = new double[MAX_TRACKED_SHOTS];
+    private double powerAtPeakRpm = 0.0;
 
     public BallMechanism(HardwareMap hardwareMap) {
         Constants.ShooterTuning.load();
+        Constants.FeedTuning.load();
         
         RobotConfigFileManager configFileManager = new RobotConfigFileManager();
         String configName = configFileManager.getActiveConfig().getName().toLowerCase();
@@ -400,22 +412,25 @@ public class BallMechanism {
                     // Flywheel at speed or override: OPEN stopper FIRST and start feeder immediately!
                     openStopper();
                     
-                    // Scale feeder power from MAX at full charge down to MIN at 80% charge
-                    // We calculate a ratio from 0.0 (at or below BATTERY_LOW_VOLTAGE) to 1.0 (at or above BATTERY_FULL_VOLTAGE)
-                    double voltageRatio = Math.max(0.0, Math.min(1.0, (batteryVoltage - Constants.BATTERY_LOW_VOLTAGE) / (Constants.BATTERY_FULL_VOLTAGE - Constants.BATTERY_LOW_VOLTAGE)));
-                    double dynamicFeederPower = Constants.Servos.FEEDER_SHOOT_POWER_MIN 
-                            + voltageRatio * (Constants.Servos.FEEDER_SHOOT_POWER_MAX - Constants.Servos.FEEDER_SHOOT_POWER_MIN);
-                    
-                    // Explicitly clamp the final power to ensure it never exceeds the max/min bounds
-                    double lowerBound = Math.min(Constants.Servos.FEEDER_SHOOT_POWER_MAX, Constants.Servos.FEEDER_SHOOT_POWER_MIN);
-                    double upperBound = Math.max(Constants.Servos.FEEDER_SHOOT_POWER_MAX, Constants.Servos.FEEDER_SHOOT_POWER_MIN);
-                    dynamicFeederPower = Math.max(lowerBound, Math.min(upperBound, dynamicFeederPower));
-                    
-                    feeder.setPower(dynamicFeederPower);
+                    // Feeder runs at constant power (loaded from persistent JSON)
+                    feeder.setPower(Constants.FeedTuning.feederPower);
 
-                    // Start transfer intake wheels after transfer delay (SHOOTER_TRANSFER_DELAY_SEC)
+                    // Dynamic Staged Profile for Transfer Power to relieve queue pressure!
                     if (feederTimer.seconds() >= Constants.Motors.SHOOTER_TRANSFER_DELAY_SEC) {
-                        transfer.setPower(Constants.Motors.TRANSFER_SHOOTING_POWER);
+                        double activeTransferPower = Constants.FeedTuning.transferPower;
+                        if (Constants.FeedTuning.ENABLE_ADAPTIVE_TUNING) {
+                            if (ballsShotCount <= 1) {
+                                // Ball 1 and 2: Reduce transfer speed to gently hand-off and prevent shoving
+                                activeTransferPower *= 0.6;
+                            } else if (ballsShotCount == 2) {
+                                // Ball 3: Ramp up slightly
+                                activeTransferPower *= 0.8;
+                            } else {
+                                // Ball 4: Full power to prevent lag!
+                                activeTransferPower = 1.0;
+                            }
+                        }
+                        transfer.setPower(activeTransferPower);
                     } else {
                         transfer.setPower(Constants.Motors.TRANSFER_STOP_POWER);
                     }
@@ -547,6 +562,13 @@ public class BallMechanism {
             targetPower = 1.0;
         }
 
+        // FIRST-BALL PRE-LOAD:
+        // Ensure motor power does not drop below ~90% of feedforward when feeder is active but first ball hasn't dropped RPM yet.
+        // This prevents the PID from starving the motor due to overshoot right before impact, without overpowering it.
+        if (currentState == State.SHOOTING && (feederReady || forceFeedOverride) && ballsShotCount == 0) {
+            targetPower = Math.max(targetPower, ffPower * 0.9);
+        }
+
         shooterPower = Math.min(1.0, Math.max(0.0, targetPower));
 
         // --- SHOT DETECTION & ADAPTIVE TUNING LOGIC ---
@@ -556,12 +578,30 @@ public class BallMechanism {
             // Track the highest RPM reached before a dip
             if (!inRecovery && currentShooterRpm > peakRpm) {
                 peakRpm = currentShooterRpm;
+                powerAtPeakRpm = shooterPower; // Snapshot power before dip
             }
             
             // Detect Ball Contact (for adaptive tuning only)
-            if (!inRecovery && (feederReady || forceFeedOverride) && (peakRpm - currentShooterRpm > 60.0) && dRpm < -100.0 && (sysTime - tContact > 0.2)) {
+            // Loosened drop constraints because pre-load prevents massive initial drops.
+            boolean isDip = (peakRpm - currentShooterRpm > 30.0) && dRpm < -40.0 && (sysTime - tContact > 0.2);
+            if (!inRecovery && (feederReady || forceFeedOverride) && isDip) {
                 inRecovery = true;
+                
+                int index = ballsShotCount;
+                if (index < MAX_TRACKED_SHOTS) {
+                    trackedShotRpm[index] = peakRpm;
+                    trackedShotPower[index] = powerAtPeakRpm;
+                    if (index == 0) {
+                        trackedShotInterval[index] = 0.0;
+                    } else {
+                        trackedShotInterval[index] = sysTime - tContact;
+                    }
+                }
+                
                 ballsShotCount++;
+                if (ballsShotCount == 1) {
+                    firstShotTime = sysTime;
+                }
                 if (tContact > 0) {
                     tLastContact = tContact;
                     lastInterShotIntervalSec = sysTime - tLastContact;
@@ -576,9 +616,19 @@ public class BallMechanism {
             }
             
             // Detect Recovery Complete (when we get back near target)
-            if (inRecovery && Math.abs(rpmError) <= Constants.Motors.SHOOTER_RPM_TOLERANCE) {
+            // MUST be at least 0.15s since contact to prevent exiting recovery instantly while plunging through the tolerance zone!
+            if (inRecovery && Math.abs(rpmError) <= Constants.Motors.SHOOTER_RPM_TOLERANCE && dRpm > -10.0 && (sysTime - tContact > 0.15)) {
                 inRecovery = false;
+                
+                // Track drop for this ball
+                int index = ballsShotCount - 1;
+                if (index >= 0 && index < MAX_TRACKED_SHOTS) {
+                    trackedShotDrop[index] = peakRpm - rpmMin;
+                }
+                
                 peakRpm = currentShooterRpm; // Reset peak for next shot
+                powerAtPeakRpm = shooterPower;
+                
                 lastRecoveryTimeSec = sysTime - tContact;
                 lastDropRpm = targetShooterRpm - rpmMin;
                 
@@ -677,6 +727,17 @@ public class BallMechanism {
     public double getTransferPower() {
         return transfer.getPower();
     }
+    
+    public String getBurstStatistics() {
+        if (ballsShotCount == 0) return "No shots fired yet.";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ballsShotCount && i < MAX_TRACKED_SHOTS; i++) {
+            sb.append(String.format(Locale.US, "B%d: %.0f RPM | Pwr: %.2f | Drop: %.0f | Int: %.2fs",
+                i + 1, trackedShotRpm[i], trackedShotPower[i], trackedShotDrop[i], trackedShotInterval[i]));
+            if (i < ballsShotCount - 1) sb.append("\n");
+        }
+        return sb.toString();
+    }
 
     public double getTargetShooterRpm() {
         return targetShooterRpm;
@@ -723,7 +784,20 @@ public class BallMechanism {
     }
 
     public void closeLogger() {
+        // Burst-Level Auto-Tuning for Transfer Motor
+        if (currentState == State.SHOOTING && ballsShotCount > 1 && Constants.FeedTuning.ENABLE_ADAPTIVE_TUNING) {
+            // Calculate average interval for the entire burst
+            double averageInterval = (tContact - firstShotTime) / (ballsShotCount - 1);
+            double intervalError = averageInterval - Constants.FeedTuning.targetIntervalSec;
+            
+            // Adjust transfer power for the NEXT burst
+            Constants.FeedTuning.transferPower += (intervalError * Constants.FeedTuning.kP);
+            // Clamp transfer power between safe operational limits
+            Constants.FeedTuning.transferPower = Math.max(0.4, Math.min(1.0, Constants.FeedTuning.transferPower));
+        }
+
         Constants.ShooterTuning.save();
+        Constants.FeedTuning.save();
         if (shooterLogger != null) {
             shooterLogger.close();
             shooterLogger = null;
