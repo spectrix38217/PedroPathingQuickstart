@@ -162,7 +162,7 @@ public class Constants {
                 c.headingScalar.set(1.0120417001396427);
             });
             
-            Motors.SHOOTER_SHOOT_RPM = 4700.0;
+            Motors.SHOOTER_SHOOT_RPM = 4550.0;
             Servos.STOPPER_OPEN_POS = 0.25;
             Servos.STOPPER_CLOSED_POS = 0.1;
         } else {
