@@ -143,10 +143,10 @@ public class Constants {
         public static double HIVE_CELL_1_Y = 52.75;
         public static double HIVE_CELL_2_Y = 91.25;
 
-        // PID values for holding angle (Tuned for snappy disturbance rejection when bumped)
-        public static double TURRET_P = -0.025; // Higher P magnitude for 2.5x faster reaction to bumps
+        // PID values for holding angle (Tuned for snappy disturbance rejection without overshoot)
+        public static double TURRET_P = -0.025; // High P for maximum speed and fast bump response
         public static double TURRET_I = 0.0;
-        public static double TURRET_D = -0.0004; // Damping to prevent overshoot on fast snap-backs
+        public static double TURRET_D = -0.0009; // Stronger derivative parachute to absorb kinetic energy and eliminate overshoot
         public static double TURRET_F = 0.0; // Feedforward
     }
 
