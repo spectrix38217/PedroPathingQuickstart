@@ -163,17 +163,14 @@ public class TurretAiming {
     }
     
     public void aimAtTarget(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
-        double turretRelativeAngleDegrees = TurretAutoAim.getTargetAngleDegrees(robotPoseX, robotPoseY, robotHeadingDegrees);
+        if (!TurretAutoAim.isInArea(robotPoseX, robotPoseY, robotHeadingDegrees)) {
+            setTargetAngle(0.0); // Safely return turret to 0 deg center resting position when out of zone
+            return;
+        }
         
-        // Check dead zones / physical limits
-        if (turretRelativeAngleDegrees >= Constants.Turret.TURRET_MIN_ANGLE && 
-            turretRelativeAngleDegrees <= Constants.Turret.TURRET_MAX_ANGLE) {
+        double turretRelativeAngleDegrees = TurretAutoAim.getTargetAngleDegrees(robotPoseX, robotPoseY, robotHeadingDegrees);
+        if (!Double.isNaN(turretRelativeAngleDegrees)) {
             setTargetAngle(turretRelativeAngleDegrees);
-        } else {
-            // Keep last position by either doing nothing or locking to current angle if idle
-            if (state != TurretState.PID_HOLD) {
-                setTargetAngle(getAngleDegrees());
-            }
         }
     }
     

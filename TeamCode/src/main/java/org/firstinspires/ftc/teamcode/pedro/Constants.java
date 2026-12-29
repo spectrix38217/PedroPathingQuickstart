@@ -139,6 +139,8 @@ public class Constants {
         public static double ROBOT_ORIGIN_OFFSET_X = 181.0 / 25.4; // Robot 0,0 offset from field corner in inches
         public static double ROBOT_ORIGIN_OFFSET_Y = 182.0 / 25.4; // Robot 0,0 offset from field corner in inches
         public static double FIELD_WIDTH_Y = 144.0; // Field width in inches
+        public static double AIM_ZONE_MIN_Y = 48.0; // Less than 48" Y for Hive Cell 1 target
+        public static double AIM_ZONE_MAX_Y = 96.0; // Greater than 96" Y for Hive Cell 2 target
         public static double HIVE_CELL_X = 59.25;
         public static double HIVE_CELL_1_Y = 52.75;
         public static double HIVE_CELL_2_Y = 91.25;

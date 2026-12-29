@@ -5,8 +5,12 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 public class TurretAutoAim {
 
     public static boolean isInArea(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
+        double fieldY = robotPoseY + Constants.Turret.ROBOT_ORIGIN_OFFSET_Y;
+        if (fieldY >= Constants.Turret.AIM_ZONE_MIN_Y && fieldY <= Constants.Turret.AIM_ZONE_MAX_Y) {
+            return false; // Center of field (48" - 96") is out of auto-aim zone
+        }
         double angle = getTargetAngleDegrees(robotPoseX, robotPoseY, robotHeadingDegrees);
-        // The turret can shoot as long as it doesn't hit its physical rotation limits
+        if (Double.isNaN(angle)) return false;
         return angle >= Constants.Turret.TURRET_MIN_ANGLE && angle <= Constants.Turret.TURRET_MAX_ANGLE;
     }
 
@@ -16,10 +20,12 @@ public class TurretAutoAim {
 
         double targetX = Constants.Turret.HIVE_CELL_X;
         double targetY;
-        if (fieldY < Constants.Turret.FIELD_WIDTH_Y / 2.0) {
+        if (fieldY < Constants.Turret.AIM_ZONE_MIN_Y) {
             targetY = Constants.Turret.HIVE_CELL_1_Y;
-        } else {
+        } else if (fieldY > Constants.Turret.AIM_ZONE_MAX_Y) {
             targetY = Constants.Turret.HIVE_CELL_2_Y;
+        } else {
+            return Double.NaN; // Center zone (48" to 96") -> out of zone
         }
 
         double robotHeadingRads = Math.toRadians(robotHeadingDegrees);
