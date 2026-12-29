@@ -224,7 +224,7 @@ public class Constants {
     }
 
     public static void loadRobotConfiguration(HardwareMap hardwareMap) {
-        if (configLoaded) return;
+        if (configLoaded && hardwareMap == null) return;
         
         RobotConfigFileManager configFileManager = new RobotConfigFileManager();
         RobotConfigFile activeConfig = configFileManager.getActiveConfig();

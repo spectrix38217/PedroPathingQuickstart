@@ -83,6 +83,7 @@ public class SpectrixTeleOp extends OpMode {
 
     @Override
     public void init() {
+        Constants.resetConfig();
         follower = Constants.create(hardwareMap);
         follower.setPose((startingPose == null) ? Pose.zero() : startingPose);
         follower.update();
@@ -297,18 +298,19 @@ public class SpectrixTeleOp extends OpMode {
         // Turret control (Tuffbot only)
         if (ballMechanism.isTuffbot) {
             TurretAiming turretAiming = ballMechanism.getTurretAiming();
-            
-            // Allow manual calibration if not already calibrating (re-calibration)
-            if (gamepad1.a && !dpadActive && !turretAiming.isCalibrating()) {
-                turretAiming.startCalibration();
-            }
+            if (turretAiming != null) {
+                // Allow manual calibration if not already calibrating (re-calibration with LB + RB + A)
+                if (gamepad1.left_bumper && gamepad1.right_bumper && gamepad1.a && !turretAiming.isCalibrating()) {
+                    turretAiming.startCalibration();
+                }
 
-            // Constantly auto aim if calibrated and not currently calibrating
-            if (turretAiming.isCalibrated() && !turretAiming.isCalibrating()) {
-                turretAiming.aimAtTarget(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
+                // Constantly auto aim if calibrated and not currently calibrating
+                if (turretAiming.isCalibrated() && !turretAiming.isCalibrating()) {
+                    turretAiming.aimAtTarget(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
+                }
+                
+                turretAiming.update();
             }
-            
-            turretAiming.update();
         }
 
         // Recall Saved Positions: A + D-Pad Direction (Up = Pos 1, Down = Pos 2, Left = Pos 3, Right = Pos 4)
