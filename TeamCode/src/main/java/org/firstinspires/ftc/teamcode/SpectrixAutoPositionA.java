@@ -33,14 +33,14 @@ public class SpectrixAutoPositionA extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        AutoAim.load(hardwareMap.appContext);
+        StaticAutoAim.load(hardwareMap.appContext);
 
         Pose startPose = new Pose(0, 22.64, 0); // Starting position for Position A
         follower.setPose(startPose);
 
         // Path 1: Drive to shooting position: X: 33.39 in, Y: 11.77 in
-        double shootHeading = AutoAim.getInterpolatedHeadingRadians(33.39, 11.77);
-        double shootRpm = AutoAim.getInterpolatedRpm(33.39, 11.77);
+        double shootHeading = StaticAutoAim.getInterpolatedHeadingRadians(33.39, 11.77);
+        double shootRpm = StaticAutoAim.getInterpolatedRpm(33.39, 11.77);
         ballMechanism.setTargetShootRpm(shootRpm); // Set shooting RPM
 
         Pose shootPose = new Pose(33.39, 11.77, shootHeading);

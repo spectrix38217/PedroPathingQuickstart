@@ -46,15 +46,15 @@ public class TwoTipAuto extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
-        AutoAim.load(hardwareMap.appContext);
+        StaticAutoAim.load(hardwareMap.appContext);
 
         // Start pose: (48.66, 2.91) @ 90°
         Pose startPose = new Pose(48.66, 2.91, Math.toRadians(90));
         follower.setPose(startPose);
 
         // Path 1: Drive to shoot position 1: (50.98, 7.00)
-        double shoot1Heading = AutoAim.getInterpolatedHeadingRadians(50.98, 7.00);
-        double shoot1Rpm = AutoAim.getInterpolatedRpm(50.98, 7.00) + 10;
+        double shoot1Heading = StaticAutoAim.getInterpolatedHeadingRadians(50.98, 7.00);
+        double shoot1Rpm = StaticAutoAim.getInterpolatedRpm(50.98, 7.00) + 10;
         ballMechanism.setTargetShootRpm(shoot1Rpm); // Set RPM for 1st shooting location
 
         Pose shootPose1 = new Pose(50.98, 7.00, shoot1Heading);
@@ -71,8 +71,8 @@ public class TwoTipAuto extends LinearOpMode {
 
         // Path 5: Drive to shoot position 2: (53.36, 123.94) through waypoint (25, 97.91) @ 270°
         Pose waypoint1 = new Pose(25, 97.91, Math.toRadians(270));
-        double shoot2Heading = AutoAim.getInterpolatedHeadingRadians(50, 126);
-        double shoot2Rpm = AutoAim.getInterpolatedRpm(50, 126);
+        double shoot2Heading = StaticAutoAim.getInterpolatedHeadingRadians(50, 126);
+        double shoot2Rpm = StaticAutoAim.getInterpolatedRpm(50, 126);
         Pose shootPose2 = new Pose(50, 126, shoot2Heading);
         Path pathShoot2 = through(intermediatePose1, waypoint1, shootPose2).linear(Math.toRadians(180), shoot2Heading);
 

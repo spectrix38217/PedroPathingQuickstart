@@ -51,6 +51,9 @@ public class TurretAiming {
         
         switch2 = hardwareMap.get(DigitalChannel.class, Constants.Turret.SWITCH2_NAME);
         switch2.setMode(DigitalChannel.Mode.INPUT);
+        
+        // Always attempt to start auto-calibration upon initialization
+        startCalibration();
     }
     
     public void setPower(double power) {
@@ -147,6 +150,21 @@ public class TurretAiming {
     
     public double getTargetAngle() {
         return targetAngle;
+    }
+    
+    public void aimAtTarget(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
+        double turretRelativeAngleDegrees = TurretAutoAim.getTargetAngleDegrees(robotPoseX, robotPoseY, robotHeadingDegrees);
+        
+        // Check dead zones / physical limits
+        if (turretRelativeAngleDegrees >= Constants.Turret.TURRET_MIN_ANGLE && 
+            turretRelativeAngleDegrees <= Constants.Turret.TURRET_MAX_ANGLE) {
+            setTargetAngle(turretRelativeAngleDegrees);
+        } else {
+            // Keep last position by either doing nothing or locking to current angle if idle
+            if (state != TurretState.PID_HOLD) {
+                setTargetAngle(getAngleDegrees());
+            }
+        }
     }
     
     public void stopAiming() {

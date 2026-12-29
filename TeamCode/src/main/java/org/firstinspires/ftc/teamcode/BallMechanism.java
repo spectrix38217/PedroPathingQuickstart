@@ -45,9 +45,7 @@ public class BallMechanism {
     private RgbLight rgbLight;
 
     // Tuffbot specific
-    private DcMotorEx turret;
-    private DigitalChannel switch1;
-    private DigitalChannel switch2;
+    private TurretAiming turretAiming;
     public final boolean isTuffbot;
 
     private State currentState = State.IDLE;
@@ -113,14 +111,9 @@ public class BallMechanism {
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off
 
         if (Constants.Turret.HAS_TURRET) {
-            turret = hardwareMap.get(DcMotorEx.class, Constants.Turret.TURRET_NAME);
-            switch1 = hardwareMap.get(DigitalChannel.class, Constants.Turret.SWITCH1_NAME);
-            switch2 = hardwareMap.get(DigitalChannel.class, Constants.Turret.SWITCH2_NAME);
-            switch1.setMode(DigitalChannel.Mode.INPUT);
-            switch2.setMode(DigitalChannel.Mode.INPUT);
+            turretAiming = new TurretAiming(hardwareMap);
 
             transfer.setDirection(DcMotorSimple.Direction.REVERSE);
-            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
             
             shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
             shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -676,32 +669,12 @@ public class BallMechanism {
     }
 
     // Tuffbot specific controls
-    public void setTurretPower(double power) {
-        if (isTuffbot && turret != null) turret.setPower(power);
-    }
-    
-    public void turnTurretClockwise() {
-        if (Constants.Turret.HAS_TURRET && turret != null) turret.setPower(Constants.Turret.TURRET_POWER);
-    }
-    
-    public void turnTurretCounterClockwise() {
-        if (Constants.Turret.HAS_TURRET && turret != null) turret.setPower(-Constants.Turret.TURRET_POWER);
-    }
-    
-    public void stopTurret() {
-        if (isTuffbot && turret != null) turret.setPower(0);
-    }
-    
-    public boolean getSwitch1State() {
-        return (isTuffbot && switch1 != null) ? switch1.getState() : false;
-    }
-    
-    public boolean getSwitch2State() {
-        return (isTuffbot && switch2 != null) ? switch2.getState() : false;
+    public TurretAiming getTurretAiming() {
+        return turretAiming;
     }
     
     public double getTurretPosition() {
-        return (isTuffbot && turret != null) ? turret.getCurrentPosition() : 0.0;
+        return (isTuffbot && turretAiming != null) ? turretAiming.getCurrentPosition() : 0.0;
     }
     
     public double getShooterPosition() {

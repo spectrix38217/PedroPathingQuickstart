@@ -3,10 +3,12 @@ package org.firstinspires.ftc.teamcode;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import com.pedropathing.follower.Follower;
 
 @TeleOp(name = "Turret Test", group = "Test")
 public class TurretTestTeleOp extends OpMode {
 
+    private Follower follower;
     private TurretAiming turretAiming;
     private boolean previousA = false;
     private boolean previousY = false;
@@ -25,12 +27,15 @@ public class TurretTestTeleOp extends OpMode {
     @Override
     public void init() {
         Constants.loadRobotConfiguration();
+        follower = Constants.create(hardwareMap);
         turretAiming = new TurretAiming(hardwareMap);
         telemetry.addLine("Turret Test Initialized");
     }
 
     @Override
     public void loop() {
+        follower.update();
+        
         boolean currentA = gamepad1.a;
         boolean currentY = gamepad1.y;
         boolean currentX = gamepad1.x;
@@ -152,13 +157,17 @@ public class TurretTestTeleOp extends OpMode {
 
         // Only allow manual control if not currently calibrating and not tuning
         if (!turretAiming.isCalibrating() && autoTuneState != AutoTuneState.MOVING_TO_90 && autoTuneState != AutoTuneState.MOVING_TO_0) {
-            double power = 0;
+            double power;
             if (gamepad1.dpad_left) {
                 power = Constants.Turret.TURRET_POWER;
+                turretAiming.setPower(power);
             } else if (gamepad1.dpad_right) {
                 power = -Constants.Turret.TURRET_POWER;
+                turretAiming.setPower(power);
+            } else if (turretAiming.isCalibrated()) {
+                // If not pressing manual control buttons, just auto-aim continuously
+                turretAiming.aimAtTarget(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
             }
-            turretAiming.setPower(power);
         }
         
         turretAiming.update();

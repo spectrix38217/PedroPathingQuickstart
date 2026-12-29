@@ -132,6 +132,16 @@ public class Constants {
         public static double TURRET_MIN_ANGLE = -85.0; // CCW software limit (cushion before hardware stop)
         public static double TURRET_MAX_ANGLE = 177.0; // CW physical limit
         
+        // Auto-Aim Coordinates & Offsets
+        public static double TURRET_OFFSET_X = -2.24; // inches from robot center
+        public static double TURRET_OFFSET_Y = 0.0;   // inches from robot center
+        public static double ROBOT_ORIGIN_OFFSET_X = 181.0 / 25.4; // Robot 0,0 offset from field corner in inches
+        public static double ROBOT_ORIGIN_OFFSET_Y = 182.0 / 25.4; // Robot 0,0 offset from field corner in inches
+        public static double FIELD_WIDTH_Y = 144.0; // Field width in inches
+        public static double HIVE_CELL_X = 59.25;
+        public static double HIVE_CELL_1_Y = 52.75;
+        public static double HIVE_CELL_2_Y = 91.25;
+
         // PID values for holding angle
         public static double TURRET_P = -0.015; // Negative because CCW (positive power) decreases angle
         public static double TURRET_I = 0.0;

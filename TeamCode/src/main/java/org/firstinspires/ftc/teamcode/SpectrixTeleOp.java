@@ -87,8 +87,8 @@ public class SpectrixTeleOp extends OpMode {
         follower.setPose((startingPose == null) ? Pose.zero() : startingPose);
         follower.update();
 
-        // Load Auto Aim calibration JSON from APK assets or SD Card
-        AutoAim.load(hardwareMap.appContext);
+        // Load Auto Aim calibration JSON from APK assets or SD Card (for Static/Johnbot and fallback for Turret)
+        StaticAutoAim.load(hardwareMap.appContext);
 
         // Initialize Ball Mechanism Subsystem
         ballMechanism = new BallMechanism(hardwareMap);
@@ -176,9 +176,19 @@ public class SpectrixTeleOp extends OpMode {
 
             DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, follower.pose().heading());
 
-            boolean autoAimActive = (gamepad1.right_trigger > 0.5) && AutoAim.isInArea(follower.pose().x(), follower.pose().y());
-            double autoAimHeading = autoAimActive ? AutoAim.getInterpolatedHeadingRadians(follower.pose().x(), follower.pose().y()) : 0.0;
-            Double autoAimRpm = autoAimActive ? AutoAim.getInterpolatedRpm(follower.pose().x(), follower.pose().y()) : null;
+            boolean autoAimActive = !ballMechanism.isTuffbot && (gamepad1.right_trigger > 0.5) && StaticAutoAim.isInArea(follower.pose().x(), follower.pose().y());
+            double autoAimHeading = autoAimActive ? StaticAutoAim.getInterpolatedHeadingRadians(follower.pose().x(), follower.pose().y()) : 0.0;
+            
+            Double autoAimRpm = null;
+            if (ballMechanism.isTuffbot) {
+                if (TurretAutoAim.isInArea(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()))) {
+                    autoAimRpm = TurretAutoAim.getTargetRpm(follower.pose().x(), follower.pose().y());
+                }
+            } else {
+                if (autoAimActive || StaticAutoAim.isInArea(follower.pose().x(), follower.pose().y())) {
+                    autoAimRpm = StaticAutoAim.getInterpolatedRpm(follower.pose().x(), follower.pose().y());
+                }
+            }
 
             if (autoAimActive) {
                 // Auto Aim active (Right Trigger held inside valid area)
@@ -214,7 +224,14 @@ public class SpectrixTeleOp extends OpMode {
 
                 follower.manual(powers);
                 isHeadingLocked = true;
-                ballMechanism.setAutoAimRpmOverride(null);
+                
+                // Set RPM override with driver's offset for pointing steering if AutoAim is calculating it (e.g. for Tuffbot)
+                if (autoAimRpm != null) {
+                    double rpmOffset = ballMechanism.getTargetShootRpm() - Constants.Motors.SHOOTER_SHOOT_RPM;
+                    ballMechanism.setAutoAimRpmOverride(autoAimRpm + rpmOffset);
+                } else {
+                    ballMechanism.setAutoAimRpmOverride(null);
+                }
             } else if (isDriving) {
                 // Driver is driving straight/strafing without turning -> Heading Lock
                 if (!isHeadingLocked) {
@@ -237,7 +254,13 @@ public class SpectrixTeleOp extends OpMode {
                 // Driver is NOT touching sticks or D-Pad -> Position & Heading Lock (Resists pushing)
                 isHeadingLocked = false;
                 ManualDrive.driveOrHold(follower, powers);
-                ballMechanism.setAutoAimRpmOverride(null);
+                
+                if (autoAimRpm != null) {
+                    double rpmOffset = ballMechanism.getTargetShootRpm() - Constants.Motors.SHOOTER_SHOOT_RPM;
+                    ballMechanism.setAutoAimRpmOverride(autoAimRpm + rpmOffset);
+                } else {
+                    ballMechanism.setAutoAimRpmOverride(null);
+                }
             }
         } else if (!driveEnabled) {
             // Just update heading target and don't calculate powers if driving is disabled
@@ -273,13 +296,19 @@ public class SpectrixTeleOp extends OpMode {
 
         // Turret control (Tuffbot only)
         if (ballMechanism.isTuffbot) {
-            if (gamepad1.a && !dpadActive) {
-                ballMechanism.turnTurretClockwise();
-            } else if (gamepad1.b && !gamepad1.right_bumper && !dpadActive) {
-                ballMechanism.turnTurretCounterClockwise();
-            } else {
-                ballMechanism.stopTurret();
+            TurretAiming turretAiming = ballMechanism.getTurretAiming();
+            
+            // Allow manual calibration if not already calibrating (re-calibration)
+            if (gamepad1.a && !dpadActive && !turretAiming.isCalibrating()) {
+                turretAiming.startCalibration();
             }
+
+            // Constantly auto aim if calibrated
+            if (turretAiming.isCalibrated()) {
+                turretAiming.aimAtTarget(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
+            }
+            
+            turretAiming.update();
         }
 
         // Recall Saved Positions: A + D-Pad Direction (Up = Pos 1, Down = Pos 2, Left = Pos 3, Right = Pos 4)
@@ -323,7 +352,7 @@ public class SpectrixTeleOp extends OpMode {
 
         // Update RGB Light for TeleOp: Solid Cyan ONLY when inside Auto Aim zone (shooting or not), Solid Purple otherwise
         if (!ballMechanism.isTuffbot && ballMechanism.getRgbLight() != null) {
-            if (AutoAim.isInArea(follower.pose().x(), follower.pose().y())) {
+            if (StaticAutoAim.isInArea(follower.pose().x(), follower.pose().y())) {
                 ballMechanism.getRgbLight().setCyan();
             } else {
                 ballMechanism.getRgbLight().setPurple();
@@ -404,18 +433,34 @@ public class SpectrixTeleOp extends OpMode {
                 ballMechanism.getCurrentState(),
                 (ballMechanism.getCurrentState() == BallMechanism.State.SHOOTING && ballMechanism.isForceFeedOverride()) ? " [FORCE FEED]" : "",
                 automatedDrive ? activeTargetName : "OFF"));
-        boolean inAutoAimZone = AutoAim.isInArea(pose.x(), pose.y());
+        
+        boolean inAutoAimZone = ballMechanism.isTuffbot ? 
+                TurretAutoAim.isInArea(pose.x(), pose.y(), Math.toDegrees(pose.heading())) : 
+                StaticAutoAim.isInArea(pose.x(), pose.y());
+                
         if (inAutoAimZone) {
-            double baseAutoRpm = AutoAim.getInterpolatedRpm(pose.x(), pose.y());
+            double baseAutoRpm = ballMechanism.isTuffbot ? 
+                    TurretAutoAim.getTargetRpm(pose.x(), pose.y()) : 
+                    StaticAutoAim.getInterpolatedRpm(pose.x(), pose.y());
             double finalAutoRpm = baseAutoRpm + manualOffset;
-            double autoHeadingDeg = Math.toDegrees(AutoAim.getInterpolatedHeadingRadians(pose.x(), pose.y()));
-            if (gamepad1.right_trigger > 0.5) {
-                telemetry.addData("autoAim", String.format(Locale.US, "ACTIVE (Target: %.2f°, AutoRPM: %.0f [Base: %.0f%s])", autoHeadingDeg, finalAutoRpm, baseAutoRpm, offsetStr));
+            
+            if (ballMechanism.isTuffbot) {
+                double targetAngleDeg = TurretAutoAim.getTargetAngleDegrees(pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+                telemetry.addData("turretAim", String.format(Locale.US, "ACTIVE (Target: %.2f°, AutoRPM: %.0f [Base: %.0f%s])", targetAngleDeg, finalAutoRpm, baseAutoRpm, offsetStr));
             } else {
-                telemetry.addData("autoAim", String.format(Locale.US, "READY (Hold RT -> AutoRPM: %.0f [Base: %.0f%s])", finalAutoRpm, baseAutoRpm, offsetStr));
+                double autoHeadingDeg = Math.toDegrees(StaticAutoAim.getInterpolatedHeadingRadians(pose.x(), pose.y()));
+                if (gamepad1.right_trigger > 0.5) {
+                    telemetry.addData("autoAim", String.format(Locale.US, "ACTIVE (Target: %.2f°, AutoRPM: %.0f [Base: %.0f%s])", autoHeadingDeg, finalAutoRpm, baseAutoRpm, offsetStr));
+                } else {
+                    telemetry.addData("autoAim", String.format(Locale.US, "READY (Hold RT -> AutoRPM: %.0f [Base: %.0f%s])", finalAutoRpm, baseAutoRpm, offsetStr));
+                }
             }
         } else {
-            telemetry.addData("autoAim", "OUT OF ZONE");
+            if (ballMechanism.isTuffbot) {
+                telemetry.addData("turretAim", "OUT OF ZONE (Or At Physical Limit)");
+            } else {
+                telemetry.addData("autoAim", "OUT OF ZONE");
+            }
         }
         telemetry.addData("posLock", follower.holding() ? String.format(Locale.US, "X: %.2f, Y: %.2f", pose.x(), pose.y()) : "OFF");
         telemetry.addData("targetHeading", String.format(Locale.US, "%.2f°", Math.toDegrees(targetHeading)));
@@ -432,7 +477,9 @@ public class SpectrixTeleOp extends OpMode {
         telemetry.addData("savedRight (Pos 4)", String.format(Locale.US, "X: %.2f, Y: %.2f, H: %.2f°", savedPoseRight.x(), savedPoseRight.y(), Math.toDegrees(savedPoseRight.heading())));
         
         if (ballMechanism.isTuffbot) {
-            telemetry.addData("mechanism", String.format(Locale.US, "StopperOpen: %.2f | Feeder: %.2f | Switch1: %b | Switch2: %b", ballMechanism.getStopperPosition(), ballMechanism.getFeederPower(), ballMechanism.getSwitch1State(), ballMechanism.getSwitch2State()));
+            TurretAiming turretAiming = ballMechanism.getTurretAiming();
+            telemetry.addData("turret", String.format(Locale.US, "State: %s | Motor: %d ticks", turretAiming.getState(), turretAiming.getCurrentPosition()));
+            telemetry.addData("mechanism", String.format(Locale.US, "StopperOpen: %.2f | Feeder: %.2f", ballMechanism.getStopperPosition(), ballMechanism.getFeederPower()));
         } else {
             telemetry.addData("mechanism", String.format(Locale.US, "BarDown: %b | Stopper: %.2f | Transfer: %.2f | Feeder: %.2f", ballMechanism.isBarDown(), ballMechanism.getStopperPosition(), ballMechanism.getTransferPower(), ballMechanism.getFeederPower()));
         }

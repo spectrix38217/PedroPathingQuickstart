@@ -12,7 +12,7 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 
-public class AutoAim {
+public class StaticAutoAim {
 
     public static class Point3D {
         public double x, y, headingDeg, shootTargetRpm;
