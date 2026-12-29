@@ -26,7 +26,7 @@ public class TurretAiming {
     
     private double targetAngle = 0;
     private double integralSum = 0;
-    private double lastError = 0;
+    private double lastAngle = 0;
     private long lastTime = 0;
 
     // Motor is goBILDA 435 RPM: 384.5 PPR
@@ -140,17 +140,14 @@ public class TurretAiming {
         while (angle < -180.0) angle += 360.0;
         
         // Clamp strictly to our physical limits
-        double newTarget = Math.max(Constants.Turret.TURRET_MIN_ANGLE, Math.min(Constants.Turret.TURRET_MAX_ANGLE, angle));
+        this.targetAngle = Math.max(Constants.Turret.TURRET_MIN_ANGLE, Math.min(Constants.Turret.TURRET_MAX_ANGLE, angle));
         
-        // Only reset PID calculation variables if state was not PID_HOLD or target angle changed (> 0.1 deg)
-        if (this.state != TurretState.PID_HOLD || Math.abs(this.targetAngle - newTarget) > 0.1) {
+        if (this.state != TurretState.PID_HOLD) {
             this.integralSum = 0;
-            this.lastError = 0;
+            this.lastAngle = getAngleDegrees();
             this.lastTime = System.currentTimeMillis();
+            this.state = TurretState.PID_HOLD;
         }
-        
-        this.targetAngle = newTarget;
-        this.state = TurretState.PID_HOLD;
     }
     
     public double getTargetAngle() {
@@ -228,7 +225,8 @@ public class TurretAiming {
                 // Anti-windup cap for integral
                 integralSum = Math.max(-1000, Math.min(1000, integralSum));
                 
-                double derivative = (errorPID - lastError) / dt;
+                // Derivative-on-Measurement: Damps physical velocity, immune to setpoint changes or target angle shifts
+                double derivative = -(currentAnglePID - lastAngle) / dt;
                 
                 double pPower = errorPID * Constants.TurretTuning.turretP;
                 double iPower = integralSum * Constants.TurretTuning.turretI;
@@ -242,7 +240,7 @@ public class TurretAiming {
                 
                 turretMotor.setPower(totalPower);
                 
-                lastError = errorPID;
+                lastAngle = currentAnglePID;
                 lastTime = currentTime;
                 break;
         }

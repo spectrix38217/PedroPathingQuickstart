@@ -97,7 +97,7 @@ public class BallMechanism {
         
         RobotConfigFileManager configFileManager = new RobotConfigFileManager();
         String configName = configFileManager.getActiveConfig().getName().toLowerCase();
-        isTuffbot = configName.contains("tuffbot");
+        isTuffbot = configName.contains("tuffbot") || hardwareMap.dcMotor.contains(Constants.Turret.TURRET_NAME);
 
         stopper = hardwareMap.get(Servo.class, Constants.Servos.STOPPER_NAME);
         feeder = hardwareMap.get(CRServo.class, Constants.Servos.FEEDER_NAME);

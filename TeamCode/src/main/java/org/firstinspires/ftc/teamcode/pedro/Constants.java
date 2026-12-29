@@ -11,6 +11,7 @@ import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.OctoQuadConfig;
 import com.pedropathing.revhub.localizers.OctoQuadLocalizer;
 import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.ftccommon.configuration.RobotConfigFile;
@@ -219,13 +220,19 @@ public class Constants {
     }
 
     public static void loadRobotConfiguration() {
+        loadRobotConfiguration(null);
+    }
+
+    public static void loadRobotConfiguration(HardwareMap hardwareMap) {
         if (configLoaded) return;
         
         RobotConfigFileManager configFileManager = new RobotConfigFileManager();
         RobotConfigFile activeConfig = configFileManager.getActiveConfig();
         String configName = activeConfig.getName().toLowerCase();
         
-        if (configName.contains("tuffbot")) {
+        boolean hasTurretHardware = hardwareMap != null && hardwareMap.dcMotor.contains(Turret.TURRET_NAME);
+
+        if (configName.contains("tuffbot") || hasTurretHardware) {
             // === TUFFBOT CONFIGURATION ===
             Turret.HAS_TURRET = true;
             drivetrainConfig = new MecanumConfig(c -> {
@@ -417,7 +424,7 @@ public class Constants {
     }
 
     public static Follower create(HardwareMap h) {
-        loadRobotConfiguration();
+        loadRobotConfiguration(h);
         return new Follower(
                 new OctoQuadLocalizer(h, localizerConfig),
                 new Mecanum(h, drivetrainConfig),
