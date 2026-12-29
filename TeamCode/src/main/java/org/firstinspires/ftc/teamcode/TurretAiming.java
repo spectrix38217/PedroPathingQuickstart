@@ -52,8 +52,14 @@ public class TurretAiming {
         switch2 = hardwareMap.get(DigitalChannel.class, Constants.Turret.SWITCH2_NAME);
         switch2.setMode(DigitalChannel.Mode.INPUT);
         
-        // Always attempt to start auto-calibration upon initialization
-        startCalibration();
+        // Preserve calibration across OpModes (Auto to TeleOp handoff)
+        if (OpModeStorage.turretCalibrated) {
+            this.encoderOffset = OpModeStorage.turretEncoderOffset;
+            this.isCalibrated = true;
+            setTargetAngle(getAngleDegrees());
+        } else {
+            startCalibration();
+        }
     }
     
     public void setPower(double power) {
@@ -104,6 +110,8 @@ public class TurretAiming {
     public void resetEncoder() {
         encoderOffset = turretEncoder.getCurrentPosition();
         isCalibrated = true;
+        OpModeStorage.turretCalibrated = true;
+        OpModeStorage.turretEncoderOffset = encoderOffset;
     }
     
     public boolean isCalibrated() {
@@ -184,7 +192,13 @@ public class TurretAiming {
                     // Map this exact raw position to our hardware switch angle!
                     encoderOffset = (int)(currentRaw - (Constants.Turret.TURRET_SWITCH_ANGLE * TICKS_PER_DEGREE));
                     isCalibrated = true;
-                    state = TurretState.CALIBRATING_GOTO_ZERO;
+                    
+                    // Save to global storage so subsequent OpModes skip re-calibration
+                    OpModeStorage.turretCalibrated = true;
+                    OpModeStorage.turretEncoderOffset = encoderOffset;
+                    
+                    // Go straight to PID_HOLD at current angle without wasting time driving to 0
+                    setTargetAngle(getAngleDegrees());
                 } else {
                     turretMotor.setPower(Constants.Turret.TURRET_CALIBRATION_POWER); // Rotate CCW
                 }

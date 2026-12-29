@@ -128,7 +128,7 @@ public class Constants {
         public static String SWITCH2_NAME = "turretSwitch2";
         public static double TURRET_POWER = 0.2; // Speed for manual D-Pad driving
         public static double TURRET_CALIBRATION_POWER = 0.25; // 25% CCW speed for switch finding
-        public static double TURRET_MAX_PID_POWER = 0.5; // Capped to 50% max speed for safe testing
+        public static double TURRET_MAX_PID_POWER = 1.0; // Full speed for auto-aiming
         public static double TURRET_SWITCH_ANGLE = -87.5; // True physical position of the CCW hardware switch
         public static double TURRET_MIN_ANGLE = -85.0; // CCW software limit (cushion before hardware stop)
         public static double TURRET_MAX_ANGLE = 177.0; // CW physical limit
