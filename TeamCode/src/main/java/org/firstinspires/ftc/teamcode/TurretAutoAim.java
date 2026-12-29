@@ -36,7 +36,9 @@ public class TurretAutoAim {
         double targetFieldAngleRads = Math.atan2(deltaY, deltaX);
         
         double targetFieldAngleDegrees = Math.toDegrees(targetFieldAngleRads);
-        double turretRelativeAngleDegrees = targetFieldAngleDegrees - robotHeadingDegrees;
+        // Invert relative angle calculation because on this turret hardware:
+        // CCW direction = Negative degrees, CW direction = Positive degrees
+        double turretRelativeAngleDegrees = robotHeadingDegrees - targetFieldAngleDegrees;
         
         // Normalize angle to [-180, 180]
         while (turretRelativeAngleDegrees > 180.0) turretRelativeAngleDegrees -= 360.0;
