@@ -136,6 +136,76 @@ public class Constants {
         public static double TURRET_P = -0.015; // Negative because CCW (positive power) decreases angle
         public static double TURRET_I = 0.0;
         public static double TURRET_D = 0.0;
+        public static double TURRET_F = 0.0; // Feedforward
+    }
+
+    public static class TurretTuning {
+        public static double turretP = Turret.TURRET_P;
+        public static double turretI = Turret.TURRET_I;
+        public static double turretD = Turret.TURRET_D;
+        public static double turretF = Turret.TURRET_F;
+
+        private static final String TUNING_FILE_PATH = "/sdcard/FIRST/turret_tuning.json";
+
+        public static void load() {
+            File file = new File(TUNING_FILE_PATH);
+            if (file.exists()) {
+                try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+                    StringBuilder jsonBuilder = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        jsonBuilder.append(line);
+                    }
+                    String json = jsonBuilder.toString();
+                    
+                    if (json.contains("\"turretP\"")) {
+                        String[] parts = json.split("\"turretP\"");
+                        String val = parts[1].split(":")[1].split(",")[0].replace("}", "").trim();
+                        turretP = Double.parseDouble(val);
+                    }
+                    if (json.contains("\"turretI\"")) {
+                        String[] parts = json.split("\"turretI\"");
+                        String val = parts[1].split(":")[1].split(",")[0].replace("}", "").trim();
+                        turretI = Double.parseDouble(val);
+                    }
+                    if (json.contains("\"turretD\"")) {
+                        String[] parts = json.split("\"turretD\"");
+                        String val = parts[1].split(":")[1].split(",")[0].replace("}", "").trim();
+                        turretD = Double.parseDouble(val);
+                    }
+                    if (json.contains("\"turretF\"")) {
+                        String[] parts = json.split("\"turretF\"");
+                        String val = parts[1].split(":")[1].split(",")[0].replace("}", "").trim();
+                        turretF = Double.parseDouble(val);
+                    }
+                } catch (Exception e) {
+                    resetToDefaults();
+                }
+            } else {
+                resetToDefaults();
+            }
+        }
+
+        public static void resetToDefaults() {
+            turretP = Turret.TURRET_P;
+            turretI = Turret.TURRET_I;
+            turretD = Turret.TURRET_D;
+            turretF = Turret.TURRET_F;
+        }
+
+        public static void save() {
+            File file = new File(TUNING_FILE_PATH);
+            try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+                writer.write("{\n");
+                writer.write("  \"turretP\": " + turretP + ",\n");
+                writer.write("  \"turretI\": " + turretI + ",\n");
+                writer.write("  \"turretD\": " + turretD + ",\n");
+                writer.write("  \"turretF\": " + turretF + "\n");
+                writer.write("}\n");
+            } catch (Exception e) {
+                // Ignore
+            }
+        }
     }
 
     public static void loadRobotConfiguration() {

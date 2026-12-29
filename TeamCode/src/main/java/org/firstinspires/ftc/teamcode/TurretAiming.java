@@ -37,6 +37,7 @@ public class TurretAiming {
     public static final double TICKS_PER_DEGREE = TICKS_PER_TURRET_REV / 360.0;
     
     public TurretAiming(HardwareMap hardwareMap) {
+        Constants.TurretTuning.load();
         turretMotor = hardwareMap.get(DcMotorEx.class, Constants.Turret.TURRET_NAME);
         turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -206,11 +207,12 @@ public class TurretAiming {
                 
                 double derivative = (errorPID - lastError) / dt;
                 
-                double pPower = errorPID * Constants.Turret.TURRET_P;
-                double iPower = integralSum * Constants.Turret.TURRET_I;
-                double dPower = derivative * Constants.Turret.TURRET_D;
+                double pPower = errorPID * Constants.TurretTuning.turretP;
+                double iPower = integralSum * Constants.TurretTuning.turretI;
+                double dPower = derivative * Constants.TurretTuning.turretD;
+                double fPower = targetAngle * Constants.TurretTuning.turretF;
                 
-                double totalPower = pPower + iPower + dPower;
+                double totalPower = pPower + iPower + dPower + fPower;
                 
                 // Clamp PID power to our max TURRET_MAX_PID_POWER config
                 totalPower = Math.max(-Constants.Turret.TURRET_MAX_PID_POWER, Math.min(Constants.Turret.TURRET_MAX_PID_POWER, totalPower));
