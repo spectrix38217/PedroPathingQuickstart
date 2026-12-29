@@ -303,8 +303,8 @@ public class SpectrixTeleOp extends OpMode {
                 turretAiming.startCalibration();
             }
 
-            // Constantly auto aim if calibrated
-            if (turretAiming.isCalibrated()) {
+            // Constantly auto aim if calibrated and not currently calibrating
+            if (turretAiming.isCalibrated() && !turretAiming.isCalibrating()) {
                 turretAiming.aimAtTarget(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
             }
             

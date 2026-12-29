@@ -164,9 +164,6 @@ public class TurretTestTeleOp extends OpMode {
             } else if (gamepad1.dpad_right) {
                 power = -Constants.Turret.TURRET_POWER;
                 turretAiming.setPower(power);
-            } else if (turretAiming.isCalibrated()) {
-                // If not pressing manual control buttons, just auto-aim continuously
-                turretAiming.aimAtTarget(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
             }
         }
         

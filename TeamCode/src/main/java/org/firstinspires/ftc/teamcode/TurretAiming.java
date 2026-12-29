@@ -140,12 +140,17 @@ public class TurretAiming {
         while (angle < -180.0) angle += 360.0;
         
         // Clamp strictly to our physical limits
-        this.targetAngle = Math.max(Constants.Turret.TURRET_MIN_ANGLE, Math.min(Constants.Turret.TURRET_MAX_ANGLE, angle));
+        double newTarget = Math.max(Constants.Turret.TURRET_MIN_ANGLE, Math.min(Constants.Turret.TURRET_MAX_ANGLE, angle));
         
+        // Only reset PID calculation variables if state was not PID_HOLD or target angle changed (> 0.1 deg)
+        if (this.state != TurretState.PID_HOLD || Math.abs(this.targetAngle - newTarget) > 0.1) {
+            this.integralSum = 0;
+            this.lastError = 0;
+            this.lastTime = System.currentTimeMillis();
+        }
+        
+        this.targetAngle = newTarget;
         this.state = TurretState.PID_HOLD;
-        this.integralSum = 0;
-        this.lastError = 0;
-        this.lastTime = System.currentTimeMillis();
     }
     
     public double getTargetAngle() {
