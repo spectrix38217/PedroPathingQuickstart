@@ -112,10 +112,10 @@ public class BallMechanism {
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off
 
-        if (isTuffbot) {
-            turret = hardwareMap.get(DcMotorEx.class, Constants.TuffbotHardware.TURRET_NAME);
-            switch1 = hardwareMap.get(DigitalChannel.class, Constants.TuffbotHardware.SWITCH1_NAME);
-            switch2 = hardwareMap.get(DigitalChannel.class, Constants.TuffbotHardware.SWITCH2_NAME);
+        if (Constants.Turret.HAS_TURRET) {
+            turret = hardwareMap.get(DcMotorEx.class, Constants.Turret.TURRET_NAME);
+            switch1 = hardwareMap.get(DigitalChannel.class, Constants.Turret.SWITCH1_NAME);
+            switch2 = hardwareMap.get(DigitalChannel.class, Constants.Turret.SWITCH2_NAME);
             switch1.setMode(DigitalChannel.Mode.INPUT);
             switch2.setMode(DigitalChannel.Mode.INPUT);
 
@@ -681,11 +681,11 @@ public class BallMechanism {
     }
     
     public void turnTurretClockwise() {
-        if (isTuffbot && turret != null) turret.setPower(Constants.TuffbotHardware.TURRET_POWER);
+        if (Constants.Turret.HAS_TURRET && turret != null) turret.setPower(Constants.Turret.TURRET_POWER);
     }
     
     public void turnTurretCounterClockwise() {
-        if (isTuffbot && turret != null) turret.setPower(-Constants.TuffbotHardware.TURRET_POWER);
+        if (Constants.Turret.HAS_TURRET && turret != null) turret.setPower(-Constants.Turret.TURRET_POWER);
     }
     
     public void stopTurret() {

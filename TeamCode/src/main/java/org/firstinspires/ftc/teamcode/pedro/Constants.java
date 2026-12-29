@@ -119,12 +119,23 @@ public class Constants {
         public static double SHOOTER_FILTER_ALPHA = 0.35;  // Low-pass filter smoothing factor (0.0 to 1.0)
     }
 
-    // Tuffbot specific hardware that might not exist on Johnbot
-    public static class TuffbotHardware {
+    // Turret Hardware & Config Constants (Populated dynamically)
+    public static class Turret {
+        public static boolean HAS_TURRET = false;
         public static String TURRET_NAME = "turret";
-        public static String SWITCH1_NAME = "switch1";
-        public static String SWITCH2_NAME = "switch2";
-        public static double TURRET_POWER = 0.5;
+        public static String SWITCH1_NAME = "turretSwitch1";
+        public static String SWITCH2_NAME = "turretSwitch2";
+        public static double TURRET_POWER = 0.2; // Speed for manual D-Pad driving
+        public static double TURRET_CALIBRATION_POWER = 0.25; // 25% CCW speed for switch finding
+        public static double TURRET_MAX_PID_POWER = 1.0; // Full speed for auto-aiming (RB/LB/Y buttons)
+        public static double TURRET_SWITCH_ANGLE = -87.5; // True physical position of the CCW hardware switch
+        public static double TURRET_MIN_ANGLE = -85.0; // CCW software limit (cushion before hardware stop)
+        public static double TURRET_MAX_ANGLE = 177.0; // CW physical limit
+        
+        // PID values for holding angle
+        public static double TURRET_P = -0.015; // Negative because CCW (positive power) decreases angle
+        public static double TURRET_I = 0.0;
+        public static double TURRET_D = 0.0;
     }
 
     public static void loadRobotConfiguration() {
@@ -136,6 +147,7 @@ public class Constants {
         
         if (configName.contains("tuffbot")) {
             // === TUFFBOT CONFIGURATION ===
+            Turret.HAS_TURRET = true;
             drivetrainConfig = new MecanumConfig(c -> {
                 c.frontLeftName.set("frontLeft");
                 c.frontRightName.set("frontRight");
