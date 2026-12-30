@@ -128,7 +128,12 @@ public class BallMechanism {
         } else {
             barLeft = hardwareMap.get(Servo.class, Constants.Servos.BAR_LEFT_NAME);
             barRight = hardwareMap.get(Servo.class, Constants.Servos.BAR_RIGHT_NAME);
+        }
+
+        try {
             rgbLight = new RgbLight(hardwareMap);
+        } catch (Exception ignored) {
+            rgbLight = null;
         }
 
         // Initialize to neutral/idle state with stopper CLOSED by default

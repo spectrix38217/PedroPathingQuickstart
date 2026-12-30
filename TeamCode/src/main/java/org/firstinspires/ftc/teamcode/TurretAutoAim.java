@@ -14,6 +14,17 @@ public class TurretAutoAim {
         return angle >= Constants.Turret.TURRET_MIN_ANGLE && angle <= Constants.Turret.TURRET_MAX_ANGLE;
     }
 
+    public static boolean isYInArea(double robotPoseY) {
+        double fieldY = robotPoseY + Constants.Turret.ROBOT_ORIGIN_OFFSET_Y;
+        return fieldY < Constants.Turret.AIM_ZONE_MIN_Y || fieldY > Constants.Turret.AIM_ZONE_MAX_Y;
+    }
+
+    public static boolean isAtPhysicalLimit(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
+        double angle = getTargetAngleDegrees(robotPoseX, robotPoseY, robotHeadingDegrees);
+        if (Double.isNaN(angle)) return false;
+        return angle < Constants.Turret.TURRET_MIN_ANGLE || angle > Constants.Turret.TURRET_MAX_ANGLE;
+    }
+
     public static double getTargetAngleDegrees(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
         double fieldX = robotPoseX + Constants.Turret.ROBOT_ORIGIN_OFFSET_X;
         double fieldY = robotPoseY + Constants.Turret.ROBOT_ORIGIN_OFFSET_Y;
@@ -60,5 +71,31 @@ public class TurretAutoAim {
             return StaticAutoAim.getInterpolatedRpm(robotPoseX, robotPoseY);
         }
         return 4250.0;
+    }
+
+    public static double getDistanceToTargetInches(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
+        double fieldX = robotPoseX + Constants.Turret.ROBOT_ORIGIN_OFFSET_X;
+        double fieldY = robotPoseY + Constants.Turret.ROBOT_ORIGIN_OFFSET_Y;
+
+        double targetX = Constants.Turret.HIVE_CELL_X;
+        double targetY;
+        if (fieldY <= 72.0) {
+            targetY = Constants.Turret.HIVE_CELL_1_Y;
+        } else {
+            targetY = Constants.Turret.HIVE_CELL_2_Y;
+        }
+
+        double robotHeadingRads = Math.toRadians(robotHeadingDegrees);
+
+        // Turret offset in field coordinates (rotated by robot heading)
+        double turretFieldX = fieldX + (Constants.Turret.TURRET_OFFSET_X * Math.cos(robotHeadingRads) 
+                                     - Constants.Turret.TURRET_OFFSET_Y * Math.sin(robotHeadingRads));
+        double turretFieldY = fieldY + (Constants.Turret.TURRET_OFFSET_X * Math.sin(robotHeadingRads) 
+                                     + Constants.Turret.TURRET_OFFSET_Y * Math.cos(robotHeadingRads));
+
+        // Calculate distance to target from turret
+        double deltaX = targetX - turretFieldX;
+        double deltaY = targetY - turretFieldY;
+        return Math.hypot(deltaX, deltaY);
     }
 }

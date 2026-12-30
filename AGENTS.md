@@ -86,7 +86,7 @@ This document records the established architectural patterns, hardware configura
   - `shooter` — `DcMotorEx` with encoder feedback (Hardware map name: `"shooter"`, max physical RPM at 12V: `5200.0` RPM for dual motors, idle speed: `3000.0` RPM, target shooting speed: `4250.0` RPM, zero power behavior: `FLOAT`)
   - `shooter2` — `DcMotorEx` dual motor on Expansion Hub 2 port 1 (Hardware map name: `"shooter2"`, Direction: `Constants.Motors.SHOOTER2_DIRECTION` — `FORWARD` for Tuffbot, `REVERSE` for Johnbot, zero power behavior: `FLOAT` for coasting without braking)
 - **RGB Indicator Light (`RgbLight`)**:
-  - `light` — Servo (Hardware map name: `"light"`, PWM range: `500` to `2500`µs). Controlled via `RgbLight.java` class. Default color is Purple (`0.700` / `1900`µs). In TeleOp, changes to Cyan (`0.550` / `1600`µs) ONLY when inside the Auto Aim zone (shooting or not), Purple otherwise. In Autonomous, light is Cyan while shooting regardless of position, Purple otherwise. Cycles Purple and Cyan at 0.5s intervals upon completion of Autonomous OpModes.
+  - `light` — Servo (Hardware map name: `"light"`, PWM range: `500` to `2500`µs). Controlled via `RgbLight.java` class. Default color is Purple (`0.700` / `1900`µs). For static shooter (Johnbot), changes to Cyan (`0.550` / `1600`µs) ONLY when inside the Auto Aim zone, Purple otherwise. For turret (Tuffbot), default is Purple, Cyan when shooting, and Red (`0.300` / `1100`µs) when in the Y aim zone but turret cannot aim due to physical rotation limits. In Autonomous, light is Cyan while shooting regardless of position, Purple otherwise. Cycles Purple and Cyan at 0.5s intervals upon completion of Autonomous OpModes.
 
 ---
 
