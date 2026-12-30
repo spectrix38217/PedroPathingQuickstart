@@ -184,7 +184,7 @@ public class TurretAiming {
             case CALIBRATING_FIND_SWITCH:
                 // Switch 1 goes from true to false (pressed)
                 if (!getSwitch1State()) {
-                    // We hit the physical switch (e.g. -87.5 degrees CCW)
+                    // We hit the physical switch (e.g. -88.5 degrees CCW)
                     double currentRaw = turretEncoder.getCurrentPosition();
                     // Map this exact raw position to our hardware switch angle!
                     encoderOffset = (int)(currentRaw - (Constants.Turret.TURRET_SWITCH_ANGLE * TICKS_PER_DEGREE));

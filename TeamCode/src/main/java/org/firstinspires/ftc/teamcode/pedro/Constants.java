@@ -95,6 +95,7 @@ public class Constants {
         public static String TRANSFER_NAME = "transfer";
         public static String SHOOTER_NAME = "shooter";
         public static String SHOOTER2_NAME = "shooter2";
+        public static DcMotorSimple.Direction SHOOTER2_DIRECTION = DcMotorSimple.Direction.REVERSE; // Dynamic per-robot motor direction
 
         // Transfer Motor Power Levels
         public static double TRANSFER_INTAKE_POWER = 1.0;   // Intake speed
@@ -129,7 +130,7 @@ public class Constants {
         public static double TURRET_POWER = 0.2; // Speed for manual D-Pad driving
         public static double TURRET_CALIBRATION_POWER = 0.25; // 25% CCW speed for switch finding
         public static double TURRET_MAX_PID_POWER = 1.0; // Full speed for auto-aiming
-        public static double TURRET_SWITCH_ANGLE = -87.5; // True physical position of the CCW hardware switch
+        public static double TURRET_SWITCH_ANGLE = -90.0; // True physical position of the CCW hardware switch
         public static double TURRET_MIN_ANGLE = -85.0; // CCW software limit (cushion before hardware stop)
         public static double TURRET_MAX_ANGLE = 177.0; // CW physical limit
         
@@ -264,6 +265,7 @@ public class Constants {
             });
             
             Motors.SHOOTER_SHOOT_RPM = 4550.0;
+            Motors.SHOOTER2_DIRECTION = DcMotorSimple.Direction.FORWARD; // Reversed polarity for Tuffbot dual-motor mounting
             Servos.STOPPER_OPEN_POS = 0.25;
             Servos.STOPPER_CLOSED_POS = 0.1;
         } else {
@@ -295,6 +297,7 @@ public class Constants {
             });
             
             Motors.SHOOTER_SHOOT_RPM = 4550.0;
+            Motors.SHOOTER2_DIRECTION = DcMotorSimple.Direction.REVERSE; // Default polarity for Johnbot dual-motor mounting
             Servos.STOPPER_OPEN_POS = 0.5;
             Servos.STOPPER_CLOSED_POS = 0.3;
         }

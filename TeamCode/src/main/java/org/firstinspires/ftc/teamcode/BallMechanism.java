@@ -92,6 +92,7 @@ public class BallMechanism {
     private double powerAtPeakRpm = 0.0;
 
     public BallMechanism(HardwareMap hardwareMap) {
+        Constants.loadRobotConfiguration(hardwareMap);
         Constants.ShooterTuning.load();
         Constants.FeedTuning.load();
         
@@ -108,7 +109,14 @@ public class BallMechanism {
 
         // RUN_WITHOUT_ENCODER allows custom software PI loop to control raw motor PWM without Control Hub firmware conflict
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off (coast mode - no braking)
+
+        if (hardwareMap.dcMotor.contains(Constants.Motors.SHOOTER2_NAME)) {
+            shooter2 = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER2_NAME);
+            shooter2.setDirection(Constants.Motors.SHOOTER2_DIRECTION); // Robot-specific motor direction configuration
+            shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // No brake needed when turning off (coast mode - no braking)
+        }
 
         if (Constants.Turret.HAS_TURRET) {
             turretAiming = new TurretAiming(hardwareMap);
@@ -120,12 +128,7 @@ public class BallMechanism {
         } else {
             barLeft = hardwareMap.get(Servo.class, Constants.Servos.BAR_LEFT_NAME);
             barRight = hardwareMap.get(Servo.class, Constants.Servos.BAR_RIGHT_NAME);
-            shooter2 = hardwareMap.get(DcMotorEx.class, Constants.Motors.SHOOTER2_NAME);
             rgbLight = new RgbLight(hardwareMap);
-
-            shooter2.setDirection(DcMotorSimple.Direction.REVERSE); // Inverted direction for dual-motor mounting
-            shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
 
         // Initialize to neutral/idle state with stopper CLOSED by default

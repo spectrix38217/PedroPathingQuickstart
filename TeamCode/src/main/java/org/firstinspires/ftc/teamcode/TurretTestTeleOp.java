@@ -68,8 +68,6 @@ public class TurretTestTeleOp extends OpMode {
                 turretAiming.setTargetAngle(0.0); // Reset to 0
             } else if (autoTuneState == AutoTuneState.DONE) {
                 autoTuneState = AutoTuneState.INACTIVE; // Clear the DONE message
-            } else {
-                turretAiming.resetEncoder(); // Manual reset if not tuning
             }
         }
 
@@ -157,14 +155,13 @@ public class TurretTestTeleOp extends OpMode {
 
         // Only allow manual control if not currently calibrating and not tuning
         if (!turretAiming.isCalibrating() && autoTuneState != AutoTuneState.MOVING_TO_90 && autoTuneState != AutoTuneState.MOVING_TO_0) {
-            double power;
+            double power = 0;
             if (gamepad1.dpad_left) {
                 power = Constants.Turret.TURRET_POWER;
-                turretAiming.setPower(power);
             } else if (gamepad1.dpad_right) {
                 power = -Constants.Turret.TURRET_POWER;
-                turretAiming.setPower(power);
             }
+            turretAiming.setPower(power);
         }
         
         turretAiming.update();
@@ -195,7 +192,6 @@ public class TurretTestTeleOp extends OpMode {
             telemetry.addLine("Press A to Auto-Calibrate origin.");
             telemetry.addLine("Hold D-Pad Left/Right to manually rotate.");
             telemetry.addLine("Press LB/RB for -10 / +10 deg, Y for 0 deg.");
-            telemetry.addLine("Press X to manually reset angle to 0.");
         }
         
         telemetry.update();
