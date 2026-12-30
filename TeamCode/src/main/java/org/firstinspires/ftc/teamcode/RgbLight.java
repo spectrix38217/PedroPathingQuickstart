@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * <p>Responds to standard Servo PWM signals (500µs to 2500µs mapped to 0.0 - 1.0 setPosition):
  * <ul>
  *   <li>OFF: 0.000 (500µs)</li>
- *   <li>RED: 0.300 (1100µs)</li>
+ *   <li>RED: 0.800 (2100µs)</li>
  *   <li>ORANGE: 0.350 (1200µs)</li>
  *   <li>YELLOW: 0.400 (1300µs)</li>
  *   <li>SAGE: 0.450 (1400µs)</li>
@@ -28,18 +28,18 @@ public class RgbLight {
 
     public enum Color {
         OFF(0.000),
-        RED(0.300),
-        ORANGE(0.350),
-        YELLOW(0.400),
-        SAGE(0.450),
-        GREEN(0.500),
-        AZURE(0.550),
-        CYAN(0.550),
-        BLUE(0.600),
-        INDIGO(0.650),
-        VIOLET(0.700),
-        PURPLE(0.700),
-        WHITE(1.000);
+        RED(0.310),
+        ORANGE(0.350),  // 1200µs
+        YELLOW(0.400),  // 1300µs
+        SAGE(0.450),    // 1400µs
+        GREEN(0.500),   // 1500µs
+        AZURE(0.550),   // 1600µs
+        CYAN(0.550),    // 1600µs
+        BLUE(0.600),    // 1700µs
+        INDIGO(0.650),  // 1800µs
+        VIOLET(0.700),  // 1900µs
+        PURPLE(0.700),  // 1900µs
+        WHITE(1.000);   // 2500µs
 
         private final double position;
 
@@ -55,7 +55,7 @@ public class RgbLight {
     public static final String DEFAULT_DEVICE_NAME = "light";
 
     private final Servo lightServo;
-    private Color currentColor = Color.PURPLE;
+    private Color currentColor = null;
     private final ElapsedTime cycleTimer = new ElapsedTime();
 
     public RgbLight(HardwareMap hardwareMap) {
@@ -74,8 +74,13 @@ public class RgbLight {
      * Sets the light to a specific Color enum preset.
      */
     public void setColor(Color color) {
+        if (color != null && this.currentColor == color && Math.abs(lightServo.getPosition() - color.getPosition()) < 1e-4) {
+            return;
+        }
         this.currentColor = color;
-        lightServo.setPosition(color.getPosition());
+        if (color != null) {
+            lightServo.setPosition(color.getPosition());
+        }
     }
 
     /**
@@ -83,6 +88,7 @@ public class RgbLight {
      */
     public void setPosition(double position) {
         double clamped = Math.min(1.0, Math.max(0.0, position));
+        this.currentColor = null;
         lightServo.setPosition(clamped);
     }
 

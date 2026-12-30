@@ -1,0 +1,9 @@
+{
+  "distanceRpmMap": [
+    { "distance": 31.0, "rpm": 4400.0 },
+    { "distance": 37.0, "rpm": 4450.0 },
+    { "distance": 51.0, "rpm": 4550.0 },
+    { "distance": 67.0, "rpm": 4750.0 },
+    { "distance": 72.0, "rpm": 5050.0 }
+  ]
+}

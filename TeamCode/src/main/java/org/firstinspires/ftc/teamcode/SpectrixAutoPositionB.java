@@ -39,6 +39,7 @@ public class SpectrixAutoPositionB extends LinearOpMode {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
         StaticAutoAim.load(hardwareMap.appContext);
+        TurretAutoAim.load(hardwareMap.appContext);
 
         Pose startPose = new Pose(0, 56.65, 0); // Starting position for Position B
         follower.setPose(startPose);

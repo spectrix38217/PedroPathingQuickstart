@@ -88,8 +88,9 @@ public class SpectrixTeleOp extends OpMode {
         follower.setPose((startingPose == null) ? Pose.zero() : startingPose);
         follower.update();
 
-        // Load Auto Aim calibration JSON from APK assets or SD Card (for Static/Johnbot and fallback for Turret)
+        // Load Auto Aim calibration JSON from APK assets or SD Card (for Static/Johnbot and Turret)
         StaticAutoAim.load(hardwareMap.appContext);
+        TurretAutoAim.load(hardwareMap.appContext);
 
         // Initialize Ball Mechanism Subsystem
         ballMechanism = new BallMechanism(hardwareMap);
@@ -183,7 +184,7 @@ public class SpectrixTeleOp extends OpMode {
             Double autoAimRpm = null;
             if (ballMechanism.isTuffbot) {
                 if (TurretAutoAim.isInArea(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()))) {
-                    autoAimRpm = TurretAutoAim.getTargetRpm(follower.pose().x(), follower.pose().y());
+                    autoAimRpm = TurretAutoAim.getTargetRpm(follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
                 }
             } else {
                 if (autoAimActive || StaticAutoAim.isInArea(follower.pose().x(), follower.pose().y())) {
@@ -458,7 +459,7 @@ public class SpectrixTeleOp extends OpMode {
                 
         if (inAutoAimZone) {
             double baseAutoRpm = ballMechanism.isTuffbot ? 
-                    TurretAutoAim.getTargetRpm(pose.x(), pose.y()) : 
+                    TurretAutoAim.getTargetRpm(pose.x(), pose.y(), Math.toDegrees(pose.heading())) : 
                     StaticAutoAim.getInterpolatedRpm(pose.x(), pose.y());
             double finalAutoRpm = baseAutoRpm + manualOffset;
             

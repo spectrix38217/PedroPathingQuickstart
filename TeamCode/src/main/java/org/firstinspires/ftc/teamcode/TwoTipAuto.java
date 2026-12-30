@@ -47,6 +47,7 @@ public class TwoTipAuto extends LinearOpMode {
         follower = Constants.create(hardwareMap);
         ballMechanism = new BallMechanism(hardwareMap);
         StaticAutoAim.load(hardwareMap.appContext);
+        TurretAutoAim.load(hardwareMap.appContext);
 
         // Start pose: (48.66, 2.91) @ 90°
         Pose startPose = new Pose(48.66, 2.91, Math.toRadians(90));
