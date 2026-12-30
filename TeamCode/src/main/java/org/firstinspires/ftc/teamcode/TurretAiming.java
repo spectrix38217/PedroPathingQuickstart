@@ -164,7 +164,7 @@ public class TurretAiming {
     
     public void aimAtTarget(double robotPoseX, double robotPoseY, double robotHeadingDegrees) {
         if (!TurretAutoAim.isInArea(robotPoseX, robotPoseY, robotHeadingDegrees)) {
-            setTargetAngle(0.0); // Safely return turret to 0 deg center resting position when out of zone
+            // Keep turret at its last position when out of zone (or at physical limit)
             return;
         }
         
